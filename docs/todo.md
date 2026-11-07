@@ -2,10 +2,51 @@
 
 ## Open
 
-### Verify Rebuild in folder mode
+### Console output of the debugged program goes to the Output window
 
-VS probably runs Clean before Build, so Rebuild was broken as long as Clean was. Clean is fixed (see
-below); check once in VS that *Build > Rebuild* works for a project with and without a `clean` step.
+Found while testing in VS: on F5 in folder mode the console window opens but stays empty; the
+program's stdout and stderr appear in the *Output* window, mixed with debugger messages such as
+"The thread … has exited".
+
+Cause: `LaunchDebugTargetProvider` sets `fSendStdoutToOutputWindow = 1` ("route stdout and stderr to
+the debug-output window"). Project mode does this only when the project property
+`RedirectStdoutToOutput` is true (`MPFProj10-master/.../ProjectConfig.cs`, default false).
+
+Fix: set it to 0 by default, and add a folder mode option *Redirect stdout to Output window*
+(default off) for those who want the old behavior. No subsystem check is needed: a console program
+then writes to its own console window, and a Windows-subsystem program has no console either way.
+(zig's `Step.Compile.subsystem` is null unless `build.zig` sets it, and then no `--subsystem` is
+passed; the compiler picks it, console for a normal `main`. That last part is in the compiler, not
+in `lib`, so confirm it once with a test exe.)
+
+### Rebuild
+
+Folder mode offers Build and Clean, but no Rebuild: `FileContextProviderFactory` lists
+`BuildContextTypes.RebuildContextType` only as a comment, and `FileContextProvider` creates no
+Rebuild context. Add one that does Clean and then Build in a single command, with the same rules
+as Clean (automatic clean, or the configured step) followed by `zig build` with the configuration's
+arguments. Check in VS that *Build > Rebuild* then appears and runs once, not Clean and Build as two
+separate runs.
+
+### Show build progress in the VS status bar
+
+Found while testing in VS: for C++/C# projects VS shows a progress bar at the bottom right of the
+status bar while building or cleaning. For zig builds nothing moves, so it is not visible that a
+build is running.
+
+What zig offers: `std.Progress` (zig 0.16, `lib/std/Progress.zig`) draws the "[n/m] step" display
+only when stderr is a console. ZigVS redirects it, so zig prints no progress at all. A parent process
+can instead pass a pipe handle in the environment variable `ZIG_PROGRESS`; zig then sends its
+progress tree over that pipe in a binary format (`Progress.zig`, `ipcThreadRun`/`serialize`; nodes
+with `completed_count` and `estimated_total_count`).
+
+Plan:
+1. Find out how a folder mode build (VS runs the `LaunchCommand`) can drive the status bar progress
+   (`IVsStatusbar.Progress` or the task status center), and whether a `LaunchCommand` can set an
+   environment variable or whether ZigVS has to start zig itself.
+2. If possible, read `ZIG_PROGRESS` and show completed/total steps of the root node.
+3. Otherwise show an indeterminate progress (e.g. 10 % at start, then advancing to 100 % at the end),
+   so the user at least sees that a build is running.
 
 ### A project's own `clean` step that deletes all of `.zig-cache`
 
@@ -81,7 +122,7 @@ Regression tests: project `ZigVS.Tests` (MSTest). Category `Integration` runs zi
 
 | Problem | Fix | Tests |
 |---|---|---|
-| `build.zig` that imports files relative to itself failed to compile (the capturer was a copy of `build.zig` in `.zig-cache`) | capturer runs as `--build-runner`; zig compiles `build.zig` in place | `RelativeImportInBuildZig_ExeIsFound` |
+| `build.zig` that imports files relative to itself failed to compile (the capturer was a copy of `build.zig` in `.zig-cache`) | capturer runs as `--build-runner`; zig compiles `build.zig` in place | `RelativeImportInBuildZig_ExeIsFound`; confirmed in VS |
 | `b.dependency(...)` / packages from `build.zig.zon` didn't compile | runner exposes `@dependencies` | `BuildZigUsesZonDependency_ExeIsFound` |
 | lazy dependencies that were never fetched: nothing installed, wrong exe | runner reports them to zig like the standard runner (exit code 3) | `LazyDependencyNotDownloadedYet_IsFetchedAndExeIsFound` |
 | build root was `.zig-cache\<config>`; files next to `build.zig` not found | real build root from `zig build` | `BuildZigReadsFileNextToIt_ExeIsFound` |
