@@ -48,6 +48,7 @@ a particular purpose and non-infringement.
 namespace ZigVS
 {
     using Microsoft.VisualStudio.Shell;
+    using ZigVS.CoreCompatibility.Build;
     using System.Collections.Generic;
     using System.IO;
 
@@ -109,15 +110,11 @@ namespace ZigVS
         public static string CreateBuildCommand(
             string i_workingDirectoryString, System.String i_ConfigurationString, string i_commandString = "")
         {
-            string l_architectureString = Build.GetArchitecture(i_ConfigurationString);
-            string l_modeString = Build.GetMode(i_ConfigurationString);
-
-            return @"build " + i_commandString + " " +
-                    @"--verbose " +
-                    @"-Dtarget=" + l_architectureString + " " +
-                    @"-Doptimize=" + l_modeString + " " +
-                    @"--cache-dir " + GetIntermediatePath(i_workingDirectoryString, i_ConfigurationString) + " " +
-                    @"--prefix-exe-dir " + GetOutputPath(i_workingDirectoryString, i_ConfigurationString);
+            return FolderModeBuildArguments.Create(
+                i_ConfigurationString,
+                GetIntermediatePath(i_workingDirectoryString, i_ConfigurationString),
+                GetOutputPath(i_workingDirectoryString, i_ConfigurationString),
+                i_commandString);
         }
 
         public static string GetIntermediatePath(string i_workingDirectoryString, System.String? i_ConfigurationString)
@@ -150,24 +147,17 @@ namespace ZigVS
 
         public static string ConvertConfigurationToDirectoryName(System.String? i_ConfigurationString)
         {
-            string r_directoryNameString = "";
-            if (i_ConfigurationString != null)
-            {
-                r_directoryNameString = i_ConfigurationString.Replace(c_configurationSplitter, c_platformSplitter);
-            }
-            return r_directoryNameString;
-
+            return FolderModeBuildArguments.ConvertConfigurationToDirectoryName(i_ConfigurationString);
         }
+
         public static string GetArchitecture(System.String i_ConfigurationString)
         {
-            string[] l_architectureString = i_ConfigurationString.Split(c_configurationSplitter);
-            return l_architectureString[0];
+            return FolderModeBuildArguments.GetArchitecture(i_ConfigurationString);
         }
 
         public static string GetMode(System.String i_ConfigurationString)
         {
-            string[] l_architectureString = i_ConfigurationString.Split(c_configurationSplitter);
-            return l_architectureString[1];
+            return FolderModeBuildArguments.GetMode(i_ConfigurationString);
         }
     }
 #pragma warning restore VSTHRD002

@@ -72,10 +72,13 @@ namespace ZigVS
             IServiceProvider i_IServiceProvider,
             DebugLaunchActionContext i_DebugLaunchActionContext)
         {
-#pragma warning disable VSTHRD002       
-            _ = ExecutePreDebugCommandAsync(i_IWorkspace.Location).Result;
-            _ = LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext).Result;
-#pragma warning restore VSTHRD002
+            // JoinableTaskFactory.Run instead of .Result: the output name capture runs asynchronously and
+            // LaunchDebuggerAsync switches back to the main thread, which would deadlock with .Result there.
+            ThreadHelper.JoinableTaskFactory.Run(async () =>
+            {
+                await ExecutePreDebugCommandAsync(i_IWorkspace.Location);
+                await LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext);
+            });
         }
 
         private static async Task<string> ExecutePreDebugCommandAsync(string i_WorkingDirectoryString)
@@ -166,7 +169,7 @@ namespace ZigVS
                         return "";
                     }
 
-                    BuildArtifactResolutionResult l_ArtifactResolution = CoreServices.BuildArtifactResolver.Resolve(new BuildArtifactResolutionRequest
+                    BuildArtifactResolutionResult l_ArtifactResolution = await CoreServices.BuildArtifactResolver.ResolveAsync(new BuildArtifactResolutionRequest
                     {
                         BuildFilePath = l_absoluteTargetPath,
                         IntermediateDirectory = l_intPath,
@@ -175,8 +178,9 @@ namespace ZigVS
                         Configuration = l_Configuration ?? string.Empty,
                         FallbackExecutableBaseName = Path.GetFileName(l_locationPath.TrimEnd(Path.DirectorySeparatorChar)),
                         ExecutableExtension = Parameter.c_windowsExecutableFileExtension,
-                        ResolvedZigExePath = l_ZigProbe.ResolvedPath!
-                    });
+                        ResolvedZigExePath = l_ZigProbe.ResolvedPath!,
+                        CapturerCode = l_FolderModeOptions.BuildInfoRunner
+                    }, System.Threading.CancellationToken.None);
 
                     if (!l_ArtifactResolution.Success || string.IsNullOrWhiteSpace(l_ArtifactResolution.ArtifactPath))
                     {
@@ -227,6 +231,7 @@ namespace ZigVS
                                 DebugEnginesGuids.NativeOnly_guid : Microsoft.VisualStudio.Project.ProjectConfig.GetMIEngineGuid()
                     };
 
+                    await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                     VsShellUtilities.LaunchDebugger(i_IServiceProvider, l_VsDebugTargetInfo);
                 }
             }

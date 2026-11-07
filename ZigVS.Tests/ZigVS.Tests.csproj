@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>ZigVS.Tests</RootNamespace>
+    <AssemblyName>ZigVS.Tests</AssemblyName>
+    <!-- ZigVS grants InternalsVisibleTo("ZigVS.Tests, PublicKey=...") for this key. -->
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\ZigVS\Key.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.6.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.6.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only the VS-free code under ZigVS\CoreCompatibility is tested; the VS SDK assemblies are not deployed. -->
+    <ProjectReference Include="..\ZigVS\ZigVS.csproj" />
+  </ItemGroup>
+
+</Project>

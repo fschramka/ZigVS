@@ -107,13 +107,20 @@
     </Compile>
     <Compile Include="Common\File.cs" />
     <Compile Include="Common\OutputWindowPane.cs" />
+    <Compile Include="Common\OutputWindowDiagnosticOutput.cs" />
     <Compile Include="Common\Parameter.cs" />
     <Compile Include="Common\Statusbar.cs" />
     <Compile Include="Common\Test.cs" />
     <Compile Include="Common\ZigVSThreadHelper.cs" />
     <Compile Include="CoreCompatibility\Contracts.cs" />
     <Compile Include="CoreCompatibility\CoreServices.cs" />
+    <Compile Include="CoreCompatibility\Build\FolderModeBuildArguments.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeBuildArtifactResolver.cs" />
+    <Compile Include="CoreCompatibility\Build\FolderModeCleanCommand.cs" />
+    <Compile Include="CoreCompatibility\Build\OutputNameCapturer.cs" />
+    <Compile Include="CoreCompatibility\Build\OutputNameCapturerCode.cs" />
+    <Compile Include="CoreCompatibility\Processes\CommandLine.cs" />
+    <Compile Include="CoreCompatibility\Processes\ProcessRunner.cs" />
     <Compile Include="CoreCompatibility\Testing\ZigTestSkeletonGenerator.cs" />
     <Compile Include="CoreCompatibility\Testing\ZigTestResultParser.cs" />
     <Compile Include="CoreCompatibility\Toolchain\ProjectToolOverrideReader.cs" />
@@ -126,7 +133,6 @@
     <Compile Include="Editor\TextViewCreationListener.cs" />
     <Compile Include="Editor\ZLS.cs" />
     <Compile Include="FolderMode\Build.cs" />
-    <Compile Include="FolderMode\BuildInfo.cs" />
     <Compile Include="Editor\ContentDefinition.cs" />
     <Compile Include="FolderMode\FileContextProvider.cs" />
     <Compile Include="FolderMode\FileScanner.cs" />

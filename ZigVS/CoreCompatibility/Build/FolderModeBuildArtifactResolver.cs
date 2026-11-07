@@ -3,22 +3,26 @@ namespace ZigVS.CoreCompatibility.Build
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
 
+    /// <summary>
+    /// Finds the executable to debug: asks the output name capturer, falls back to the project folder name
+    /// when the capturer fails, and checks that the file exists.
+    /// </summary>
     internal sealed class FolderModeBuildArtifactResolver : IBuildArtifactResolver
     {
-        readonly Func<BuildArtifactResolutionRequest, string> m_BuildInfoNameResolver;
+        readonly IOutputNameCapturer m_Capturer;
+        readonly IDiagnosticOutput m_Output;
 
-        internal FolderModeBuildArtifactResolver()
-            : this(GetArtifactNameFromBuildInfo)
+        internal FolderModeBuildArtifactResolver(IOutputNameCapturer capturer, IDiagnosticOutput output)
         {
+            m_Capturer = capturer ?? throw new ArgumentNullException(nameof(capturer));
+            m_Output = output ?? throw new ArgumentNullException(nameof(output));
         }
 
-        internal FolderModeBuildArtifactResolver(Func<BuildArtifactResolutionRequest, string> buildInfoNameResolver)
-        {
-            m_BuildInfoNameResolver = buildInfoNameResolver ?? throw new ArgumentNullException(nameof(buildInfoNameResolver));
-        }
-
-        public BuildArtifactResolutionResult Resolve(BuildArtifactResolutionRequest request)
+        public async Task<BuildArtifactResolutionResult> ResolveAsync(BuildArtifactResolutionRequest request, CancellationToken cancellationToken)
         {
             if (request == null)
             {
@@ -27,16 +31,31 @@ namespace ZigVS.CoreCompatibility.Build
 
             List<string> attemptedPaths = new List<string>();
 
-            string artifactFileName = (m_BuildInfoNameResolver(request) ?? string.Empty).Trim();
+            OutputNameCaptureResult capture = await m_Capturer.CaptureAsync(new OutputNameCaptureRequest
+            {
+                ZigExePath = request.ResolvedZigExePath,
+                BuildFilePath = request.BuildFilePath,
+                Configuration = request.Configuration,
+                IntermediateDirectory = request.IntermediateDirectory,
+                OutputDirectory = request.OutputDirectory,
+                CapturerCode = request.CapturerCode
+            }, cancellationToken).ConfigureAwait(false);
+
+            string artifactName = capture.Success ? (capture.Value ?? string.Empty).Trim() : string.Empty;
             ArtifactNameSource nameSource = ArtifactNameSource.BuildInfoCapturer;
 
-            if (string.IsNullOrWhiteSpace(artifactFileName))
+            if (artifactName.Length == 0)
             {
-                artifactFileName = (request.FallbackExecutableBaseName ?? string.Empty).Trim();
+                artifactName = (request.FallbackExecutableBaseName ?? string.Empty).Trim();
                 nameSource = ArtifactNameSource.FolderNameFallback;
+
+                string reason = string.IsNullOrWhiteSpace(capture.Message) ? "It returned no name." : capture.Message;
+                m_Output.WriteLine(artifactName.Length == 0
+                    ? "Output name capturer failed. " + reason
+                    : $"Output name capturer failed, using folder name '{artifactName}'. {reason}");
             }
 
-            if (string.IsNullOrWhiteSpace(artifactFileName))
+            if (artifactName.Length == 0)
             {
                 return new BuildArtifactResolutionResult
                 {
@@ -47,7 +66,7 @@ namespace ZigVS.CoreCompatibility.Build
                 };
             }
 
-            foreach (string candidatePath in GetCandidatePaths(request.OutputDirectory, artifactFileName, request.ExecutableExtension))
+            foreach (string candidatePath in GetCandidatePaths(request.OutputDirectory, request.WorkingDirectory, artifactName, request.ExecutableExtension))
             {
                 attemptedPaths.Add(candidatePath);
                 if (File.Exists(candidatePath))
@@ -60,8 +79,8 @@ namespace ZigVS.CoreCompatibility.Build
                         NameSource = nameSource,
                         AttemptedPaths = attemptedPaths,
                         Message = nameSource == ArtifactNameSource.BuildInfoCapturer
-                            ? "Resolved using BuildInfoCapturer."
-                            : "BuildInfoCapturer returned no name. Resolved using folder name fallback."
+                            ? "Resolved using the output name capturer."
+                            : "The output name capturer failed. Resolved using the folder name fallback."
                     };
                 }
             }
@@ -69,50 +88,61 @@ namespace ZigVS.CoreCompatibility.Build
             return new BuildArtifactResolutionResult
             {
                 Success = false,
-                ArtifactFileName = artifactFileName,
+                ArtifactFileName = Path.GetFileName(artifactName),
                 NameSource = nameSource,
                 AttemptedPaths = attemptedPaths,
                 Message = nameSource == ArtifactNameSource.BuildInfoCapturer
-                    ? "BuildInfoCapturer returned a name, but the executable was not found in the output directory."
-                    : "BuildInfoCapturer returned no name, and the folder name fallback was not found in the output directory."
+                    ? "The output name capturer returned an executable that does not exist. Was the project built?"
+                    : "The output name capturer failed, and the folder name fallback was not found in the output directory."
             };
         }
 
-        static IEnumerable<string> GetCandidatePaths(string outputDirectory, string artifactFileName, string executableExtension)
+        /// <summary>
+        /// The capturer returns the installed path, normally absolute. A relative path is relative to the
+        /// build root (the project folder); a plain file name (folder name fallback, a user-edited capturer)
+        /// is looked up in the output directory. Each candidate is also tried with the executable extension.
+        /// </summary>
+        static IEnumerable<string> GetCandidatePaths(string outputDirectory, string workingDirectory, string artifactName, string executableExtension)
         {
-            HashSet<string> seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (!string.IsNullOrWhiteSpace(outputDirectory) && !string.IsNullOrWhiteSpace(artifactFileName))
+            var candidates = new List<string>();
+            foreach (string? basePath in GetBasePaths(outputDirectory, workingDirectory, artifactName))
             {
-                AddCandidate(Path.Combine(outputDirectory, artifactFileName), seenPaths);
-
-                if (!string.IsNullOrWhiteSpace(executableExtension) &&
-                    !artifactFileName.EndsWith(executableExtension, StringComparison.OrdinalIgnoreCase))
+                if (basePath == null || candidates.Contains(basePath, StringComparer.OrdinalIgnoreCase))
                 {
-                    AddCandidate(Path.Combine(outputDirectory, artifactFileName + executableExtension), seenPaths);
+                    continue;
+                }
+
+                candidates.Add(basePath);
+                if (!string.IsNullOrWhiteSpace(executableExtension) &&
+                    !basePath.EndsWith(executableExtension, StringComparison.OrdinalIgnoreCase))
+                {
+                    candidates.Add(basePath + executableExtension);
                 }
             }
 
-            foreach (string candidatePath in seenPaths)
-            {
-                yield return candidatePath;
-            }
+            return candidates;
         }
 
-        static void AddCandidate(string candidatePath, HashSet<string> seenPaths)
+        static string?[] GetBasePaths(string outputDirectory, string workingDirectory, string artifactName)
         {
-            if (!string.IsNullOrWhiteSpace(candidatePath))
+            try
             {
-                seenPaths.Add(candidatePath);
-            }
-        }
+                if (Path.IsPathRooted(artifactName))
+                {
+                    return new string?[] { artifactName };
+                }
 
-        static string GetArtifactNameFromBuildInfo(BuildArtifactResolutionRequest request)
-        {
-            return BuildInfo.GetExeName(
-                request.BuildFilePath,
-                request.IntermediateDirectory,
-                request.ResolvedZigExePath);
+                return new[]
+                {
+                    string.IsNullOrWhiteSpace(outputDirectory) ? null : Path.Combine(outputDirectory, artifactName),
+                    string.IsNullOrWhiteSpace(workingDirectory) ? null : Path.Combine(workingDirectory, artifactName)
+                };
+            }
+            catch (ArgumentException)
+            {
+                // not a valid path (e.g. stray output of a user-edited capturer)
+                return new string?[0];
+            }
         }
     }
 }

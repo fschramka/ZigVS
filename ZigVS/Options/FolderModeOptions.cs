@@ -89,9 +89,9 @@ namespace ZigVS
 
         [Category("3) Command")]
         [DisplayName("Clean")]
-        [Description("Build Command to Clean.")]
-        [DefaultValue("uninstall")]
-        public string BuildCommand_clean { get; set; } = "uninstall";
+        [Description("Step that Build > Clean runs (zig build <step>). Empty = automatic: run the 'clean' step of build.zig if it has one, otherwise delete zig-out\\<configuration> and .zig-cache\\<configuration>. 'uninstall' (the old default) also means automatic.")]
+        [DefaultValue("")]
+        public string BuildCommand_clean { get; set; } = "";
 
         [Category("4) Directory")]
         [DisplayName("Intermediate Directory Name")]
@@ -147,95 +147,9 @@ namespace ZigVS
 
         [Category("6) Debug")]
         [DisplayName("Output name capturer")]
-        [Description("code to capture output file name from build.zig")]
-        [DefaultValue(DefaultCode)]
-        public string BuildInfoCapturer { get; set; } = DefaultCode;
-
-
-        const string DefaultCode =
-@"
-pub fn main() !void
-{
-    const __std = @import(""std"");
-    const __process = __std.process;
-
-    var arena_state = __std.heap.ArenaAllocator.init(__std.heap.page_allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-
-    var threaded: __std.Io.Threaded = .init(arena, .{});
-    defer threaded.deinit();
-    const io = threaded.io();
-
-    const cwd_path = try __process.currentPathAlloc(io, arena);
-    const cwd = __std.Io.Dir.cwd();
-
-    const build_root_directory = __std.Build.Cache.Directory.cwd();
-    const local_cache_directory = __std.Build.Cache.Directory.cwd();
-    const global_cache_directory = __std.Build.Cache.Directory.cwd();
-    const zig_lib_directory = __std.Build.Cache.Directory.cwd();
-
-    const environ_map = try __process.Environ.createMap(.{ .block = .global }, arena);
-
-    var graph: __std.Build.Graph = .{
-        .io = io,
-        .arena = arena,
-        .cache = .{
-            .io = io,
-            .gpa = arena,
-            .manifest_dir = try local_cache_directory.handle.createDirPathOpen(io, ""h"", .{}),
-            .cwd = cwd_path,
-        },
-        .zig_exe = """", // ToDo
-        .environ_map = environ_map,
-        .global_cache_root = global_cache_directory,
-        .zig_lib_directory = zig_lib_directory,
-        .host = .{
-            .query = .{},
-            .result = try __std.zig.system.resolveTargetQuery(io, .{}),
-        },
-	    .time_report = false
-    };
-
-    graph.cache.addPrefix(.{ .path = null, .handle = cwd });
-    graph.cache.addPrefix(build_root_directory);
-    graph.cache.addPrefix(local_cache_directory);
-    graph.cache.addPrefix(global_cache_directory);
-
-    const available_deps: []const struct { []const u8, []const u8 } = &.{};
-
-    const builder = try __std.Build.create(
-        &graph,
-        build_root_directory,
-        local_cache_directory,
-        available_deps,
-    );
-    build(builder);
-
-    const install_step = builder.getInstallStep();
-
-    var selected_basename: ?[]const u8 = null;
-
-    var i: usize = 0;
-    while (i < install_step.dependencies.items.len) : (i += 1) {
-        const dep = install_step.dependencies.items[i];
-        if (__std.Build.Step.cast(dep, __std.Build.Step.InstallArtifact)) |ia| {
-            if (ia.artifact.kind == .exe or ia.artifact.kind == .@""test"") {
-                selected_basename = __std.fs.path.basename(ia.dest_sub_path);
-                break;
-            }
-        }
-    }
-
-    if (selected_basename) |name| {
-        try __std.Io.File.writeStreamingAll(__std.Io.File.stdout(), io, name);
-        return;
-    }
-
-    return error.NoInstallableArtifactFound;
-}
-
-";
+        [Description("Complete build runner that ZigVS runs with 'zig build --build-runner' to find the executable to debug. It runs build() and prints the installed path of the executable as the last line of stdout. Written for zig " + CoreCompatibility.Build.OutputNameCapturerCode.TargetZigVersion + ".")]
+        [DefaultValue(CoreCompatibility.Build.OutputNameCapturerCode.Default)]
+        public string BuildInfoRunner { get; set; } = CoreCompatibility.Build.OutputNameCapturerCode.Default;
     }
 
     public enum DebugEngine

@@ -48,6 +48,7 @@ a particular purpose and non-infringement.
 namespace ZigVS
 {
     using ZigVS.CoreCompatibility;
+    using ZigVS.CoreCompatibility.Build;
     using Microsoft.VisualStudio.Workspace;
     using Microsoft.VisualStudio.Workspace.Build;
     using Microsoft.VisualStudio.Workspace.Extensions.Build;
@@ -117,13 +118,18 @@ namespace ZigVS
                             );
                         }
                         {   // build clean command
-                            string l_commandOptionString = Build.CreateBuildCommand(
-                                Path.GetDirectoryName(i_filePath),
-                                l_configuration,
-                                l_FolderModeOptions.BuildCommand_clean);
+                            string l_workingDirectory = Path.GetDirectoryName(i_filePath);
+                            ProcessCommand l_CleanCommand = FolderModeCleanCommand.Create(new FolderModeCleanCommandRequest
+                            {
+                                ZigExePath = buildToolPath,
+                                Configuration = l_configuration,
+                                IntermediateDirectory = Build.GetIntermediatePath(l_workingDirectory, l_configuration),
+                                OutputDirectory = Build.GetOutputPath(l_workingDirectory, l_configuration),
+                                ConfiguredStep = l_FolderModeOptions.BuildCommand_clean
+                            });
                             var l_LaunchCommand = new LaunchCommand(
-                                buildToolPath,
-                                l_commandOptionString,
+                                l_CleanCommand.FileName,
+                                l_CleanCommand.Arguments,
                                 LaunchCommandOption.None,
                                 workingDirectory: Path.GetDirectoryName(i_filePath),
                                 projectFullPath: i_filePath);
