@@ -82,12 +82,6 @@ namespace ZigVS
         public string BuildCommand_build { get; set; } = "";
 
         [Category("3) Command")]
-        [DisplayName("Single File Build")]
-        [Description("Build Command for Single File.")]
-        [DefaultValue("build-exe")]
-        public string BuildCommand_buildexe { get; set; } = "build-exe";
-
-        [Category("3) Command")]
         [DisplayName("Clean")]
         [Description("Step that Build > Clean runs (zig build <step>). Empty = automatic: run the 'clean' step of build.zig if it has one, otherwise delete zig-out\\<configuration> and .zig-cache\\<configuration>. 'uninstall' (the old default) also means automatic.")]
         [DefaultValue("")]

@@ -54,6 +54,26 @@ namespace ZigVS.Tests.Infrastructure
             return project;
         }
 
+        /// <summary>A copy of ZigVS.Tests\ZigProjects\&lt;<paramref name="template"/>&gt; (copied to the test output folder).</summary>
+        internal static TestProject CreateFromTemplate(string template, string projectFolder = "project")
+        {
+            string source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ZigProjects", template);
+            if (!System.IO.Directory.Exists(source))
+            {
+                throw new DirectoryNotFoundException("Template project not found: " + source);
+            }
+
+            TestProject project = Create(projectFolder);
+            foreach (string file in System.IO.Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+            {
+                string target = Path.Combine(project.Directory, file.Substring(source.Length + 1));
+                System.IO.Directory.CreateDirectory(Path.GetDirectoryName(target));
+                File.Copy(file, target, overwrite: true);
+            }
+
+            return project;
+        }
+
         internal string IntermediateDirectory(string configuration) =>
             Path.Combine(Directory, IntermediateDirectoryName, FolderModeBuildArguments.ConvertConfigurationToDirectoryName(configuration));
 
