@@ -11,16 +11,11 @@ namespace ZigVS.Tests.OutputNameCapture
     using ZigVS.CoreCompatibility.Build;
     using ZigVS.Tests.Infrastructure;
 
-    /// <summary>
-    /// Output name capturer with a fake process runner: what it starts, how it reads the answer and what
-    /// it reports. A placeholder file stands in for zig.exe; no zig is needed.
-    /// </summary>
     [TestClass]
     public sealed class OutputNameCapturerTests
     {
         static readonly TimeSpan s_Limit = TimeSpan.FromSeconds(30);
 
-        /// <summary>A project with build.zig, its Debug intermediate directory and a placeholder zig.exe.</summary>
         static (TestProject Project, string ZigExe) CreateProject(string projectFolder = "project")
         {
             TestProject project = TestProject.Create(projectFolder);
@@ -30,42 +25,35 @@ namespace ZigVS.Tests.OutputNameCapture
             return (project, zigExe);
         }
 
-        static OutputNameCaptureResult Capture(IOutputNameCapturer capturer, OutputNameCaptureRequest request) =>
-            TestAssert.CompletesWithin(s_Limit, () => capturer.CaptureAsync(request, CancellationToken.None), "output name capture");
+        static Task<OutputNameCaptureResult> RunCaptureAsync(IOutputNameCapturer capturer, OutputNameCaptureRequest request) =>
+            TestAssert.CompletesWithinAsync(s_Limit, () => capturer.CaptureAsync(request, CancellationToken.None), "output name capture");
 
         static ProcessRunResult Exit(int exitCode, string stdout = "", string stderr = "") =>
             new ProcessRunResult { ExitCode = exitCode, StandardOutput = stdout, StandardError = stderr };
 
-        /// <summary>
-        /// The capturer of ZigVS ≤ 0.16.0.2 runs "&lt;intermediate dir&gt;\BuildInfo.exe" after compiling it. A test
-        /// that is about what happens *after* that step creates the file, so the old code gets that far.
-        /// </summary>
-        static string CreateLegacyCapturerExe(TestProject project) =>
-            project.CreateEmptyFile(Path.Combine(project.IntermediateDirectory(TestProject.Debug), "BuildInfo.exe"));
-
         [TestMethod]
-        public void CapturerFailsAfterAnEarlierSuccess_DoesNotAnswerWithOldName()
+        public async Task CapturerFailsAfterAnEarlierSuccess_DoesNotAnswerWithOldNameAsync()
         {
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                // Left over from Monday's successful capture.
-                CreateLegacyCapturerExe(project);
-                var runner = new FakeProcessRunner(request =>
-                    request.FileName.EndsWith("BuildInfo.exe", StringComparison.OrdinalIgnoreCase)
-                        ? Exit(0, stdout: "game.exe")
-                        : Exit(1, stderr: "error: unable to load 'common.zig': FileNotFound"));
+                int runs = 0;
+                var runner = new FakeProcessRunner(request => ++runs == 1
+                    ? Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe")
+                    : Exit(1, stderr: "error: unable to load 'common.zig': FileNotFound"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
 
-                OutputNameCaptureResult result = Capture(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+                OutputNameCaptureResult first = await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+                OutputNameCaptureResult second = await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
 
-                Assert.IsFalse(result.Success, $"zig failed, but the capture succeeded with <{result.Value}>.");
-                TestAssert.DoesNotContain(result.Value, "game.exe");
+                Assert.IsTrue(first.Success);
+                Assert.IsFalse(second.Success, $"zig failed, but the capture succeeded with <{second.Value}>.");
+                TestAssert.DoesNotContain(second.Value, "game.exe");
             }
         }
 
         [TestMethod]
-        public void ProjectPathWithSpaces_PathsArriveAsOneArgument()
+        public async Task ProjectPathWithSpaces_PathsArriveAsOneArgumentAsync()
         {
             (TestProject project, string zigExe) = CreateProject(@"My Projects\Game Project");
             using (project)
@@ -74,7 +62,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
                 OutputNameCaptureRequest request = project.CaptureRequest(TestProject.Debug, zigExe);
 
-                Capture(capturer, request);
+                await RunCaptureAsync(capturer, request);
 
                 ProcessRunRequest zigRequest = runner.RequestsFor(zigExe).FirstOrDefault()
                     ?? throw new AssertFailedException("zig was not started.");
@@ -87,30 +75,35 @@ namespace ZigVS.Tests.OutputNameCapture
         }
 
         [TestMethod]
-        public void CaptureAsync_DoesNotBlockTheCallerWhileZigRuns()
+        public async Task CaptureAsync_DoesNotBlockTheCallerWhileZigRunsAsync()
         {
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                CreateLegacyCapturerExe(project);
-                var zigFinished = new TaskCompletionSource<ProcessRunResult>();
-                var runner = new FakeProcessRunner(request => zigFinished.Task);
+                var runner = new FakeProcessRunner(async request =>
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3));
+                    return Exit(1);
+                });
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
-                // zig "runs" for 3 seconds.
-                Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => zigFinished.TrySetResult(Exit(1)));
 
-                var stopwatch = Stopwatch.StartNew();
-                Task<OutputNameCaptureResult> capture = capturer.CaptureAsync(project.CaptureRequest(TestProject.Debug, zigExe), CancellationToken.None);
-                stopwatch.Stop();
+                TimeSpan blocked = TimeSpan.Zero;
+                OutputNameCaptureResult result = await TestAssert.CompletesWithinAsync(s_Limit, async () =>
+                {
+                    var stopwatch = Stopwatch.StartNew();
+                    Task<OutputNameCaptureResult> capture = capturer.CaptureAsync(project.CaptureRequest(TestProject.Debug, zigExe), CancellationToken.None);
+                    blocked = stopwatch.Elapsed;
+                    return await capture;
+                }, "output name capture");
 
-                Assert.IsTrue(capture.Wait(s_Limit), "capture did not finish");
-                Assert.IsTrue(stopwatch.Elapsed < TimeSpan.FromSeconds(1),
-                    $"CaptureAsync blocked its caller for {stopwatch.Elapsed.TotalSeconds:0.0} s while zig was running.");
+                Assert.IsTrue(blocked < TimeSpan.FromSeconds(1),
+                    $"CaptureAsync blocked its caller for {blocked.TotalSeconds:0.0} s while zig was running.");
+                Assert.IsFalse(result.Success, "zig failed (exit code 1), but the capture succeeded.");
             }
         }
 
         [TestMethod]
-        public void ExceptionDuringCapture_IsReportedInResultAndOutput()
+        public async Task ExceptionDuringCapture_IsReportedInResultAndOutputAsync()
         {
             (TestProject project, string zigExe) = CreateProject();
             using (project)
@@ -120,7 +113,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 var output = new RecordingOutput();
                 var capturer = new OutputNameCapturer(runner, output);
 
-                OutputNameCaptureResult result = Capture(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+                OutputNameCaptureResult result = await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
 
                 Assert.IsFalse(result.Success);
                 TestAssert.Contains(result.Message, "being used by another process", "The result does not say why the capture failed.");
@@ -129,26 +122,60 @@ namespace ZigVS.Tests.OutputNameCapture
         }
 
         [TestMethod]
-        public void BuildZigPrintsToStdout_LastLineIsTheAnswer()
+        public async Task BuildZigPrintsToStdout_LastLineIsTheAnswerAsync()
         {
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                CreateLegacyCapturerExe(project);
                 const string exePath = @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe";
                 var runner = new FakeProcessRunner(request => Exit(0, stdout: "using vendored SDK\r\n" + exePath + "\r\n\r\n"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
 
-                OutputNameCaptureResult result = Capture(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+                OutputNameCaptureResult result = await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
 
                 Assert.IsTrue(result.Success);
                 Assert.AreEqual(exePath, result.Value);
             }
         }
 
+        [TestMethod]
+        public async Task DebugArtifactName_IsPassedToZigInTheEnvironmentAsync()
+        {
+            (TestProject project, string zigExe) = CreateProject();
+            using (project)
+            {
+                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\level-editor.exe"));
+                var capturer = new OutputNameCapturer(runner, new RecordingOutput());
+                OutputNameCaptureRequest request = project.CaptureRequest(TestProject.Debug, zigExe);
+                request.DebugArtifactName = " level-editor ";
+
+                await RunCaptureAsync(capturer, request);
+
+                ProcessRunRequest zigRequest = runner.RequestsFor(zigExe).Single();
+                Assert.IsTrue(zigRequest.Environment.TryGetValue(OutputNameCapturer.DebugArtifactVariable, out string? value),
+                    OutputNameCapturer.DebugArtifactVariable + " is not set.");
+                Assert.AreEqual("level-editor", value);
+            }
+        }
+
+        [TestMethod]
+        public async Task NoDebugArtifactName_EnvironmentVariableIsNotSetAsync()
+        {
+            (TestProject project, string zigExe) = CreateProject();
+            using (project)
+            {
+                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe"));
+                var capturer = new OutputNameCapturer(runner, new RecordingOutput());
+
+                await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+
+                Assert.IsFalse(runner.RequestsFor(zigExe).Single().Environment.ContainsKey(OutputNameCapturer.DebugArtifactVariable));
+            }
+        }
+
         const string ZigCompileError = "error: struct 'Graph' has no member named 'time_report'";
 
-        static RecordingOutput CaptureWithCompileError()
+        static async Task<RecordingOutput> CaptureWithCompileErrorAsync()
         {
             (TestProject project, string zigExe) = CreateProject();
             using (project)
@@ -157,7 +184,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 var output = new RecordingOutput();
                 var capturer = new OutputNameCapturer(runner, output);
 
-                OutputNameCaptureResult result = Capture(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
+                OutputNameCaptureResult result = await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
 
                 Assert.IsFalse(result.Success);
                 TestAssert.Contains(output.Text, ZigCompileError, "zig's error is not shown.");
@@ -166,18 +193,18 @@ namespace ZigVS.Tests.OutputNameCapture
         }
 
         [TestMethod]
-        public void CapturerFails_MessageSpellsBuildOutputFileNameCorrectly()
+        public async Task CapturerFails_MessageSpellsBuildOutputFileNameCorrectlyAsync()
         {
-            RecordingOutput output = CaptureWithCompileError();
+            RecordingOutput output = await CaptureWithCompileErrorAsync();
 
             TestAssert.DoesNotContain(output.Text, "bold output");
             TestAssert.Contains(output.Text, "build output file name");
         }
 
         [TestMethod]
-        public void CapturerFails_MessageNamesZigVersionTheCapturerIsWrittenFor()
+        public async Task CapturerFails_MessageNamesZigVersionTheCapturerIsWrittenForAsync()
         {
-            RecordingOutput output = CaptureWithCompileError();
+            RecordingOutput output = await CaptureWithCompileErrorAsync();
 
             TestAssert.Contains(output.Text, "0.16.0");
         }

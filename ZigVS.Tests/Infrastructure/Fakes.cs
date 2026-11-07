@@ -7,7 +7,6 @@ namespace ZigVS.Tests.Infrastructure
     using System.Threading.Tasks;
     using ZigVS.CoreCompatibility;
 
-    /// <summary>Collects what ZigVS would write to the Output window.</summary>
     internal sealed class RecordingOutput : IDiagnosticOutput
     {
         readonly List<string> m_Lines = new List<string>();
@@ -28,7 +27,6 @@ namespace ZigVS.Tests.Infrastructure
         }
     }
 
-    /// <summary>Process runner whose answers the test decides; records every request.</summary>
     internal sealed class FakeProcessRunner : IProcessRunner
     {
         readonly Func<ProcessRunRequest, Task<ProcessRunResult>> m_Handler;
@@ -63,7 +61,6 @@ namespace ZigVS.Tests.Infrastructure
             Requests.Where(r => string.Equals(r.FileName, fileName, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Output name capturer that returns a fixed result.</summary>
     internal sealed class FakeOutputNameCapturer : IOutputNameCapturer
     {
         readonly OutputNameCaptureResult m_Result;

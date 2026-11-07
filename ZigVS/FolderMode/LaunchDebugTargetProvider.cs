@@ -50,6 +50,7 @@ namespace ZigVS
     using ZigVS.CoreCompatibility;
     using Microsoft.VisualStudio.Shell;
     using Microsoft.VisualStudio.Shell.Interop;
+    using Microsoft.VisualStudio.Threading;
     using Microsoft.VisualStudio.Workspace;
     using Microsoft.VisualStudio.Workspace.Debug;
     using System;
@@ -72,13 +73,12 @@ namespace ZigVS
             IServiceProvider i_IServiceProvider,
             DebugLaunchActionContext i_DebugLaunchActionContext)
         {
-            // JoinableTaskFactory.Run instead of .Result: the output name capture runs asynchronously and
-            // LaunchDebuggerAsync switches back to the main thread, which would deadlock with .Result there.
-            ThreadHelper.JoinableTaskFactory.Run(async () =>
+            Common.ZigVSThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
+                await TaskScheduler.Default;
                 await ExecutePreDebugCommandAsync(i_IWorkspace.Location);
                 await LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext);
-            });
+            }).FileAndForget("zigvs/foldermode/launchdebugtarget");
         }
 
         private static async Task<string> ExecutePreDebugCommandAsync(string i_WorkingDirectoryString)
@@ -179,8 +179,9 @@ namespace ZigVS
                         FallbackExecutableBaseName = Path.GetFileName(l_locationPath.TrimEnd(Path.DirectorySeparatorChar)),
                         ExecutableExtension = Parameter.c_windowsExecutableFileExtension,
                         ResolvedZigExePath = l_ZigProbe.ResolvedPath!,
-                        CapturerCode = l_FolderModeOptions.BuildInfoRunner
-                    }, System.Threading.CancellationToken.None);
+                        CapturerCode = l_FolderModeOptions.BuildInfoRunner,
+                        DebugArtifactName = l_FolderModeOptions.DebugArtifactName
+                    }, Common.ZigVSThreadHelper.ShutdownToken);
 
                     if (!l_ArtifactResolution.Success || string.IsNullOrWhiteSpace(l_ArtifactResolution.ArtifactPath))
                     {
@@ -226,7 +227,7 @@ namespace ZigVS
                         bstrRemoteMachine = null,
                         cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<VsDebugTargetInfo>(),
                         grfLaunch = (uint)(__VSDBGLAUNCHFLAGS.DBGLAUNCH_Silent | __VSDBGLAUNCHFLAGS.DBGLAUNCH_StopDebuggingOnEnd),
-                        fSendStdoutToOutputWindow = 1,  // 1 = route stdout and stderr to the debug-output window
+                        fSendStdoutToOutputWindow = l_FolderModeOptions.RedirectStdoutToOutputWindow ? 1 : 0,
                         clsidCustom = l_FolderModeOptions.DebugEngine == DebugEngine.WindowsNative ?
                                 DebugEnginesGuids.NativeOnly_guid : Microsoft.VisualStudio.Project.ProjectConfig.GetMIEngineGuid()
                     };

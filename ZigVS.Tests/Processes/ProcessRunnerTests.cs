@@ -4,12 +4,12 @@ namespace ZigVS.Tests.Processes
     using System.Diagnostics;
     using System.IO;
     using System.Threading;
+    using System.Threading.Tasks;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
     using ZigVS.CoreCompatibility;
     using ZigVS.CoreCompatibility.Processes;
     using ZigVS.Tests.Infrastructure;
 
-    /// <summary>The process runner the capturer and Clean use, with real Windows processes (cmd.exe, ping.exe).</summary>
     [TestClass]
     public sealed class ProcessRunnerTests
     {
@@ -17,11 +17,11 @@ namespace ZigVS.Tests.Processes
         static readonly string s_Ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
 
         [TestMethod]
-        public void CollectsExitCodeStdoutAndStderr()
+        public async Task CollectsExitCodeStdoutAndStderrAsync()
         {
             var runner = new ProcessRunner();
 
-            ProcessRunResult result = TestAssert.CompletesWithin(TimeSpan.FromSeconds(30), () => runner.RunAsync(new ProcessRunRequest
+            ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(30), () => runner.RunAsync(new ProcessRunRequest
             {
                 FileName = s_Cmd,
                 Arguments = "/d /c \"echo out& echo err 1>&2& exit /b 3\"",
@@ -35,13 +35,30 @@ namespace ZigVS.Tests.Processes
         }
 
         [TestMethod]
-        public void ChildWritesMuchToStderr_DoesNotDeadlock()
+        public async Task EnvironmentVariables_ReachTheProcessAsync()
         {
-            // ~400 KB on stderr, far more than a pipe buffer, while stdout stays open until the end.
+            var runner = new ProcessRunner();
+            var request = new ProcessRunRequest
+            {
+                FileName = s_Cmd,
+                Arguments = "/d /c \"echo %ZIGVS_TEST_VARIABLE%\"",
+                WorkingDirectory = Environment.SystemDirectory,
+                Timeout = TimeSpan.FromSeconds(30)
+            };
+            request.Environment["ZIGVS_TEST_VARIABLE"] = "level-editor";
+
+            ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(30), () => runner.RunAsync(request, CancellationToken.None), "cmd.exe");
+
+            Assert.AreEqual("level-editor", result.StandardOutput.Trim());
+        }
+
+        [TestMethod]
+        public async Task ChildWritesMuchToStderr_DoesNotDeadlockAsync()
+        {
             const string line = "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789";
             var runner = new ProcessRunner();
 
-            ProcessRunResult result = TestAssert.CompletesWithin(TimeSpan.FromSeconds(60), () => runner.RunAsync(new ProcessRunRequest
+            ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(60), () => runner.RunAsync(new ProcessRunRequest
             {
                 FileName = s_Cmd,
                 Arguments = "/d /c \"for /L %i in (1,1,4000) do @echo " + line + " 1>&2\"",
@@ -54,13 +71,12 @@ namespace ZigVS.Tests.Processes
         }
 
         [TestMethod]
-        public void ProcessExceedsTimeout_IsStoppedAndReportsTimeout()
+        public async Task ProcessExceedsTimeout_IsStoppedAndReportsTimeoutAsync()
         {
             var runner = new ProcessRunner();
             var stopwatch = Stopwatch.StartNew();
 
-            // ping -n 30 takes about 29 s.
-            ProcessRunResult result = TestAssert.CompletesWithin(TimeSpan.FromSeconds(20), () => runner.RunAsync(new ProcessRunRequest
+            ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(20), () => runner.RunAsync(new ProcessRunRequest
             {
                 FileName = s_Ping,
                 Arguments = "-n 30 127.0.0.1",

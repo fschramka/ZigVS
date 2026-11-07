@@ -8,7 +8,6 @@ namespace ZigVS.Tests.Infrastructure
 
     internal static class TestAssert
     {
-        /// <summary>Same file system path, ignoring case and separator spelling.</summary>
         internal static void SamePath(string expected, string actual, string? message = null)
         {
             string normalizedExpected = Path.GetFullPath(expected).TrimEnd(Path.DirectorySeparatorChar);
@@ -22,7 +21,6 @@ namespace ZigVS.Tests.Infrastructure
             }
         }
 
-        /// <summary>The resolver found <paramref name="expectedPath"/> through the capturer (not the folder name fallback).</summary>
         internal static void ResolvedByCapturer(BuildArtifactResolutionResult result, string expectedPath, RecordingOutput output)
         {
             string details = Describe(result, output);
@@ -56,19 +54,15 @@ namespace ZigVS.Tests.Infrastructure
             }
         }
 
-        /// <summary>
-        /// Waits for work that may hang (a deadlock, an ignored timeout) on a thread pool thread, so a hang
-        /// fails the test instead of blocking the test run.
-        /// </summary>
-        internal static T CompletesWithin<T>(TimeSpan limit, Func<Task<T>> work, string whatHangs)
+        internal static async Task<T> CompletesWithinAsync<T>(TimeSpan limit, Func<Task<T>> work, string whatHangs)
         {
             Task<T> task = Task.Run(work);
-            if (!task.Wait(limit))
+            if (await Task.WhenAny(task, Task.Delay(limit)) != task)
             {
                 Assert.Fail($"Did not complete within {limit.TotalSeconds:0} s: {whatHangs}");
             }
 
-            return task.GetAwaiter().GetResult();
+            return await task;
         }
     }
 }

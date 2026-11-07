@@ -1,4 +1,3 @@
-//! Greets the name given with --name, parsed with zig-clap.
 const std = @import("std");
 const clap = @import("clap");
 

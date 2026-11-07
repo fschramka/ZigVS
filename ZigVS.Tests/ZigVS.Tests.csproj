@@ -8,7 +8,6 @@
     <IsTestProject>true</IsTestProject>
     <RootNamespace>ZigVS.Tests</RootNamespace>
     <AssemblyName>ZigVS.Tests</AssemblyName>
-    <!-- ZigVS grants InternalsVisibleTo("ZigVS.Tests, PublicKey=...") for this key. -->
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>..\ZigVS\Key.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
@@ -20,12 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Zig projects the tests copy into a temporary folder (see TestProject.CreateFromTemplate). -->
     <None Update="ZigProjects\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Only the VS-free code under ZigVS\CoreCompatibility is tested; the VS SDK assemblies are not deployed. -->
     <ProjectReference Include="..\ZigVS\ZigVS.csproj" />
   </ItemGroup>
 

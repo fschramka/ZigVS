@@ -299,6 +299,16 @@ ___
 3. Make sure the folder-mode build succeeds.
 4. Start debugging with [Debug] → [Start Debugging], the Start button, or `F5`.
 
+Which executable is started: ZigVS runs the configure phase of `build.zig` (with the same target, optimize mode and folders as the build) and takes the installed executable the `run` step runs, otherwise the first installed one. If `build.zig` installs several executables, set [Tools]→[Options]→[Zig]→[Folder Mode]→**Debug artifact** to the `.name` of the one to debug. If ZigVS cannot determine it, the *Output* window (pane *General*) says why, and the project folder name is used instead.
+
+A console program writes to its own console window. To get its output in the *Output* window instead, set **Redirect stdout to Output window** to `True`.
+
+## Folder mode: Build, Rebuild and Clean
+
+* **Build** runs `zig build` for the selected configuration (e.g. `x86_64-windows|Debug`). The executable goes to `zig-out\<configuration>`, intermediate files to `.zig-cache\<configuration>`.
+* **Clean**: if `build.zig` has a `clean` step, ZigVS runs it. Otherwise ZigVS deletes `zig-out\<configuration>` and `.zig-cache\<configuration>`. If a file is still in use (e.g. the program is running), Clean fails and names the folder. `zig-out\lib` and `zig-out\include` are shared by all configurations and are not deleted. To run a different step, set it in [Folder Mode]→**Clean** (empty = the behavior described here).
+* **Rebuild** does Clean and then Build in one run; the build only starts when Clean succeeded.
+
 ## Useful debugger actions
 
 * `F9`: Toggle breakpoint on the current line.

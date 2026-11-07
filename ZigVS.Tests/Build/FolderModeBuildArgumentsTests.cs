@@ -5,11 +5,9 @@ namespace ZigVS.Tests.Build
     using ZigVS.CoreCompatibility.Build;
     using ZigVS.Tests.Infrastructure;
 
-    /// <summary>The "zig build" arguments of Build (Ctrl+Shift+B), Clean and the output name capturer.</summary>
     [TestClass]
     public sealed class FolderModeBuildArgumentsTests
     {
-        /// <summary>The value following <paramref name="option"/> as zig receives it.</summary>
         static string ValueOf(string[] arguments, string option)
         {
             int index = Array.IndexOf(arguments, option);
@@ -44,10 +42,6 @@ namespace ZigVS.Tests.Build
             Assert.AreEqual(@"C:\Dev\Game\zig-out\x86_64-windows-ReleaseFast", ValueOf(arguments, "--prefix-exe-dir"));
         }
 
-        /// <summary>
-        /// Build (Ctrl+Shift+B), Clean and the output name capturer all use these arguments, so a path that
-        /// zig receives in pieces breaks all three.
-        /// </summary>
         [DataTestMethod]
         [DataRow(@"C:\Users\Max Muster\Projects\Game")]
         [DataRow(@"C:\Dev\R&D (2024) 100% done!\Game")]

@@ -7,10 +7,6 @@ namespace ZigVS.CoreCompatibility.Build
     using System.Threading;
     using System.Threading.Tasks;
 
-    /// <summary>
-    /// Finds the executable to debug: asks the output name capturer, falls back to the project folder name
-    /// when the capturer fails, and checks that the file exists.
-    /// </summary>
     internal sealed class FolderModeBuildArtifactResolver : IBuildArtifactResolver
     {
         readonly IOutputNameCapturer m_Capturer;
@@ -38,7 +34,8 @@ namespace ZigVS.CoreCompatibility.Build
                 Configuration = request.Configuration,
                 IntermediateDirectory = request.IntermediateDirectory,
                 OutputDirectory = request.OutputDirectory,
-                CapturerCode = request.CapturerCode
+                CapturerCode = request.CapturerCode,
+                DebugArtifactName = request.DebugArtifactName
             }, cancellationToken).ConfigureAwait(false);
 
             string artifactName = capture.Success ? (capture.Value ?? string.Empty).Trim() : string.Empty;
@@ -97,11 +94,6 @@ namespace ZigVS.CoreCompatibility.Build
             };
         }
 
-        /// <summary>
-        /// The capturer returns the installed path, normally absolute. A relative path is relative to the
-        /// build root (the project folder); a plain file name (folder name fallback, a user-edited capturer)
-        /// is looked up in the output directory. Each candidate is also tried with the executable extension.
-        /// </summary>
         static IEnumerable<string> GetCandidatePaths(string outputDirectory, string workingDirectory, string artifactName, string executableExtension)
         {
             var candidates = new List<string>();
@@ -140,7 +132,6 @@ namespace ZigVS.CoreCompatibility.Build
             }
             catch (ArgumentException)
             {
-                // not a valid path (e.g. stray output of a user-edited capturer)
                 return new string?[0];
             }
         }

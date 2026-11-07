@@ -51,13 +51,11 @@ namespace ZigVS
     using Microsoft.VisualStudio.Workspace.Build;
     using System;
 
-    // Read https://learn.microsoft.com/en-us/visualstudio/extensibility/workspace-file-contexts?view=vs-2022
-
     [ExportFileContextProvider(
         type: c_GuidString,
         priority: ProviderPriority.Normal,
         supportedGetContextsTypes: new[] { typeof(string) },
-        supportedContextTypeGuids: new[] { /* BuildContextTypes.RebuildContextType,*/
+        supportedContextTypeGuids: new[] { BuildContextTypes.RebuildContextType,
                                             BuildContextTypes.BuildContextType,
                                             BuildContextTypes.CleanContextType, })]
     public sealed class FileContextProviderFactory : IWorkspaceProviderFactory<IFileContextProvider>

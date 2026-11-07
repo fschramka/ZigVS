@@ -57,9 +57,6 @@ namespace ZigVS
     using System.Threading;
     using System.Threading.Tasks;
 
-    // Read https://learn.microsoft.com/en-us/visualstudio/extensibility/workspace-file-contexts?view=vs-2022
-    // Read https://learn.microsoft.com/en-us/visualstudio/extensibility/workspace-build?view=vs-2022
-
     public sealed class FileContextProvider : IFileContextProvider, IFileContextProvider<string>
     {
         public FileContextProvider() { }
@@ -94,7 +91,7 @@ namespace ZigVS
 
                     foreach (var l_configuration in Build.ConfigurationList())
                     {
-                        {   // build command
+                        {
                             string l_commandOptionString = Build.CreateBuildCommand(
                                 Path.GetDirectoryName(i_filePath),
                                 l_configuration,
@@ -117,40 +114,42 @@ namespace ZigVS
                                 )
                             );
                         }
-                        {   // build clean command
-                            string l_workingDirectory = Path.GetDirectoryName(i_filePath);
-                            ProcessCommand l_CleanCommand = FolderModeCleanCommand.Create(new FolderModeCleanCommandRequest
-                            {
-                                ZigExePath = buildToolPath,
-                                Configuration = l_configuration,
-                                IntermediateDirectory = Build.GetIntermediatePath(l_workingDirectory, l_configuration),
-                                OutputDirectory = Build.GetOutputPath(l_workingDirectory, l_configuration),
-                                ConfiguredStep = l_FolderModeOptions.BuildCommand_clean
-                            });
-                            var l_LaunchCommand = new LaunchCommand(
-                                l_CleanCommand.FileName,
-                                l_CleanCommand.Arguments,
-                                LaunchCommandOption.None,
-                                workingDirectory: Path.GetDirectoryName(i_filePath),
-                                projectFullPath: i_filePath);
-
-                            var l_BuildActionContext = new BuildActionContext(new LaunchCommand[] { l_LaunchCommand }, l_configuration);
-
-                            l_fileContextList.Add(
-                                new FileContext(
-                                    FileContextProviderFactory.s_ProviderTypeGuid,
-                                    BuildContextTypes.CleanContextTypeGuid,
-                                    l_BuildActionContext,
-                                    new string[] { i_filePath }
-                                )
-                            );
-                        }
+                        string l_workingDirectory = Path.GetDirectoryName(i_filePath);
+                        var l_CleanRequest = new FolderModeCleanCommandRequest
+                        {
+                            ZigExePath = buildToolPath,
+                            Configuration = l_configuration,
+                            IntermediateDirectory = Build.GetIntermediatePath(l_workingDirectory, l_configuration),
+                            OutputDirectory = Build.GetOutputPath(l_workingDirectory, l_configuration),
+                            ConfiguredStep = l_FolderModeOptions.BuildCommand_clean,
+                            BuildStep = l_FolderModeOptions.BuildCommand_build
+                        };
+                        l_fileContextList.Add(CreateFileContext(
+                            FolderModeCleanCommand.Create(l_CleanRequest), BuildContextTypes.CleanContextTypeGuid, l_configuration, i_filePath));
+                        l_fileContextList.Add(CreateFileContext(
+                            FolderModeRebuildCommand.Create(l_CleanRequest), BuildContextTypes.RebuildContextTypeGuid, l_configuration, i_filePath));
                     }
                     return await Task.FromResult(l_fileContextList.ToArray());
                 }
 
             }
             return FileContext.EmptyFileContexts;
+        }
+
+        static FileContext CreateFileContext(ProcessCommand i_Command, System.Guid i_contextType, string i_configuration, string i_filePath)
+        {
+            var l_LaunchCommand = new LaunchCommand(
+                i_Command.FileName,
+                i_Command.Arguments,
+                LaunchCommandOption.None,
+                workingDirectory: Path.GetDirectoryName(i_filePath),
+                projectFullPath: i_filePath);
+
+            return new FileContext(
+                FileContextProviderFactory.s_ProviderTypeGuid,
+                i_contextType,
+                new BuildActionContext(new LaunchCommand[] { l_LaunchCommand }, i_configuration),
+                new string[] { i_filePath });
         }
     }
 }

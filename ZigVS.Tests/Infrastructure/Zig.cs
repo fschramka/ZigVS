@@ -5,10 +5,6 @@ namespace ZigVS.Tests.Infrastructure
     using ZigVS.CoreCompatibility;
     using ZigVS.CoreCompatibility.Toolchain;
 
-    /// <summary>
-    /// The zig.exe the integration tests run. It is found the same way ZigVS finds it with its default
-    /// setting (Tools > Options > ZigVS > Tool Path = "zig.exe"): through PATH.
-    /// </summary>
     internal static class Zig
     {
         static readonly Lazy<ToolchainProbeResult> s_Probe = new Lazy<ToolchainProbeResult>(() =>
@@ -21,7 +17,6 @@ namespace ZigVS.Tests.Infrastructure
                 PrimaryVersionArguments = "version"
             }));
 
-        /// <summary>Full path of zig.exe; marks the test inconclusive when zig is not on PATH.</summary>
         internal static string ExePath
         {
             get
@@ -36,7 +31,6 @@ namespace ZigVS.Tests.Infrastructure
             }
         }
 
-        /// <summary>Output of "zig version", e.g. "0.16.0".</summary>
         internal static string Version
         {
             get

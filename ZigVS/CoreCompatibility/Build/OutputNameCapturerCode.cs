@@ -1,29 +1,15 @@
 namespace ZigVS.CoreCompatibility.Build
 {
-    /// <summary>Zig source of the folder mode output name capturer.</summary>
     internal static class OutputNameCapturerCode
     {
-        /// <summary>The zig version <see cref="Default"/> is written for.</summary>
         internal const string TargetZigVersion = "0.16.0";
 
-        /// <summary>
-        /// Default capturer: a complete build runner for "zig build --build-runner". Prints the installed
-        /// path of the executable to debug as the last line of stdout.
-        /// </summary>
         internal const string Default =
-@"//! ZigVS output name capturer (written for zig 0.16.0).
-//!
-//! ZigVS runs it as `zig build --build-file <build.zig> --build-runner <this file> <build arguments>`,
-//! so zig compiles build.zig, its imports and its build.zig.zon dependencies exactly as for a normal
-//! build. It runs only the configure phase (build()) and prints the installed path of the executable
-//! to debug: the one the ""run"" step runs, otherwise the first installed exe or test.
-//!
-//! The setup mirrors lib/compiler/build_runner.zig of zig 0.16.0; update it when that changes.
-const std = @import(""std"");
+@"const std = @import(""std"");
 const builtin = @import(""builtin"");
 
 pub const root = @import(""@build"");
-pub const dependencies = @import(""@dependencies""); // std.Build reads it via @import(""root"")
+pub const dependencies = @import(""@dependencies"");
 
 pub fn main(init: std.process.Init.Minimal) !void {
     var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
@@ -33,7 +19,6 @@ pub fn main(init: std.process.Init.Minimal) !void {
     defer threaded.deinit();
     const io = threaded.io();
 
-    // argv: self zig_exe zig_lib_dir build_root cache_root global_cache_root [user args...]
     const args = try init.args.toSlice(arena);
     if (args.len < 6) return error.MissingRunnerArguments;
     const cwd = std.Io.Dir.cwd();
@@ -66,8 +51,6 @@ pub fn main(init: std.process.Init.Minimal) !void {
 
     const b = try std.Build.create(&graph, build_root_directory, local_cache_directory, dependencies.root_deps);
 
-    // The subset of the standard runner's arguments that influences configure: -D options, install
-    // dirs, and -Z (where to report missing lazy dependencies).
     var install_prefix: ?[]const u8 = null;
     var dir_list: std.Build.DirList = .{};
     var output_tmp_nonce: ?[16]u8 = null;
@@ -100,11 +83,9 @@ pub fn main(init: std.process.Init.Minimal) !void {
     }
     b.resolveInstallPrefix(install_prefix, dir_list);
 
-    try b.runBuild(root); // build() returning void or !void
+    try b.runBuild(root);
 
     if (graph.needed_lazy_dependencies.entries.len != 0) {
-        // Same handshake as the standard runner: list the missing packages and exit with 3;
-        // zig build fetches them and runs this runner again.
         var buffer: std.ArrayList(u8) = .empty;
         for (graph.needed_lazy_dependencies.keys()) |k| {
             try buffer.appendSlice(arena, k);
@@ -120,13 +101,21 @@ pub fn main(init: std.process.Init.Minimal) !void {
         std.process.exit(3);
     }
 
-    const path = selectExecutable(b) orelse return error.NoInstallableArtifactFound;
+    const path = selectExecutable(b, graph.environ_map.get(""ZIGVS_DEBUG_ARTIFACT"")) orelse return error.NoInstallableArtifactFound;
     try std.Io.File.stdout().writeStreamingAll(io, path);
     try std.Io.File.stdout().writeStreamingAll(io, ""\n"");
 }
 
-/// The executable the top-level ""run"" step runs, otherwise the first installed exe or test.
-fn selectExecutable(b: *std.Build) ?[]const u8 {
+fn selectExecutable(b: *std.Build, wanted: ?[]const u8) ?[]const u8 {
+    if (wanted) |name| {
+        for (b.getInstallStep().dependencies.items) |dep| {
+            const ia = dep.cast(std.Build.Step.InstallArtifact) orelse continue;
+            if (!std.mem.eql(u8, ia.artifact.name, name)) continue;
+            if (ia.artifact.kind != .exe and ia.artifact.kind != .@""test"") continue;
+            const dest_dir = ia.dest_dir orelse continue;
+            return b.getInstallPath(dest_dir, ia.dest_sub_path);
+        }
+    }
     if (b.top_level_steps.get(""run"")) |run_step| {
         for (run_step.step.dependencies.items) |dep| {
             const run = dep.cast(std.Build.Step.Run) orelse continue;
@@ -143,7 +132,6 @@ fn selectExecutable(b: *std.Build) ?[]const u8 {
     return null;
 }
 
-/// Where the install step puts `artifact`, if it installs it.
 fn installedPath(b: *std.Build, artifact: *std.Build.Step.Compile) ?[]const u8 {
     for (b.getInstallStep().dependencies.items) |dep| {
         const ia = dep.cast(std.Build.Step.InstallArtifact) orelse continue;

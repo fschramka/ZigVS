@@ -1,0 +1,127 @@
+namespace ZigVS.Tests.Infrastructure
+{
+    using System;
+    using System.IO;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using ZigVS.CoreCompatibility;
+    using ZigVS.CoreCompatibility.Build;
+    using ZigVS.CoreCompatibility.Processes;
+
+    internal static class FolderModeCommands
+    {
+        internal const string Debug = TestProject.Debug;
+        internal const string ReleaseFast = TestProject.ReleaseFast;
+
+        internal static string BuildZigWithStep(string stepName) => $$"""
+            const std = @import("std");
+
+            pub fn build(b: *std.Build) void {
+                const target = b.standardTargetOptions(.{});
+                const optimize = b.standardOptimizeOption(.{});
+                const exe = b.addExecutable(.{
+                    .name = "game",
+                    .root_module = b.createModule(.{
+                        .root_source_file = b.path("src/main.zig"),
+                        .target = target,
+                        .optimize = optimize,
+                    }),
+                });
+                b.installArtifact(exe);
+
+                const marker = b.addUpdateSourceFiles();
+                marker.addBytesToSource("ran\n", "{{stepName}}-ran.txt");
+                const step = b.step("{{stepName}}", "Test step of ZigVS.Tests");
+                step.dependOn(&marker.step);
+            }
+
+            """;
+
+        internal const string BuildZigWithCleanStepDeletingZigCache = """
+            const std = @import("std");
+
+            pub fn build(b: *std.Build) void {
+                const target = b.standardTargetOptions(.{});
+                const optimize = b.standardOptimizeOption(.{});
+                const exe = b.addExecutable(.{
+                    .name = "game",
+                    .root_module = b.createModule(.{
+                        .root_source_file = b.path("src/main.zig"),
+                        .target = target,
+                        .optimize = optimize,
+                    }),
+                });
+                b.installArtifact(exe);
+
+                const delete_cache = b.addSystemCommand(&.{ "cmd.exe", "/d", "/c", "rd /s /q .zig-cache" });
+                const clean = b.step("clean", "Delete .zig-cache");
+                clean.dependOn(&delete_cache.step);
+            }
+
+            """;
+
+        internal static TestProject CreateBuiltProject(string buildZig, string projectFolder = "project")
+        {
+            TestProject project = TestProject.Create(projectFolder);
+            project.WriteBuildZig(buildZig);
+            foreach (string configuration in new[] { Debug, ReleaseFast })
+            {
+                project.CreateOutputFile(configuration, "game.exe");
+                project.CreateOutputFile(configuration, "game.pdb");
+                project.CreateEmptyFile(StaleCacheFile(project, configuration));
+            }
+
+            return project;
+        }
+
+        internal static string StaleCacheFile(TestProject project, string configuration) =>
+            Path.Combine(project.IntermediateDirectory(configuration), "o", "0123456789abcdef0123456789abcdef", "game.obj");
+
+        internal static FolderModeCleanCommandRequest Request(TestProject project, string configuredStep, string buildStep = "", string configuration = Debug)
+        {
+            return new FolderModeCleanCommandRequest
+            {
+                ZigExePath = Zig.ExePath,
+                Configuration = configuration,
+                IntermediateDirectory = project.IntermediateDirectory(configuration),
+                OutputDirectory = project.OutputDirectory(configuration),
+                ConfiguredStep = configuredStep,
+                BuildStep = buildStep
+            };
+        }
+
+        internal static async Task<ProcessRunResult> RunAsync(TestProject project, ProcessCommand command, string what)
+        {
+            try
+            {
+                return await TestAssert.CompletesWithinAsync(TimeSpan.FromMinutes(4), () => new ProcessRunner().RunAsync(new ProcessRunRequest
+                {
+                    FileName = command.FileName,
+                    Arguments = command.Arguments,
+                    WorkingDirectory = project.Directory,
+                    Timeout = TimeSpan.FromMinutes(4)
+                }, CancellationToken.None), what);
+            }
+            finally
+            {
+                string cleanCache = FolderModeScript.ProjectCleanCacheDirectory(project.IntermediateDirectory(Debug));
+                try
+                {
+                    if (Directory.Exists(cleanCache))
+                    {
+                        Directory.Delete(cleanCache, recursive: true);
+                    }
+                }
+                catch (IOException)
+                {
+                }
+                catch (UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+
+        internal static string Describe(ProcessRunResult result) =>
+            $"{Environment.NewLine}Exit code: {result.ExitCode}{Environment.NewLine}stdout:{Environment.NewLine}{result.StandardOutput}{Environment.NewLine}stderr:{Environment.NewLine}{result.StandardError}";
+    }
+}

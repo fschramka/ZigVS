@@ -140,6 +140,18 @@ namespace ZigVS
         public string Arguments { get; set; } = "";
 
         [Category("6) Debug")]
+        [DisplayName("Redirect stdout to Output window")]
+        [Description("True: the program's stdout and stderr go to the Output window. False: a console program writes to its own console window.")]
+        [DefaultValue(false)]
+        public bool RedirectStdoutToOutputWindow { get; set; } = false;
+
+        [Category("6) Debug")]
+        [DisplayName("Debug artifact")]
+        [Description("Name of the executable to debug when build.zig installs several (its .name in build.zig, e.g. 'level-editor'). Empty, or not installed by a project: the one the 'run' step runs, otherwise the first installed one.")]
+        [DefaultValue("")]
+        public string DebugArtifactName { get; set; } = "";
+
+        [Category("6) Debug")]
         [DisplayName("Output name capturer")]
         [Description("Complete build runner that ZigVS runs with 'zig build --build-runner' to find the executable to debug. It runs build() and prints the installed path of the executable as the last line of stdout. Written for zig " + CoreCompatibility.Build.OutputNameCapturerCode.TargetZigVersion + ".")]
         [DefaultValue(CoreCompatibility.Build.OutputNameCapturerCode.Default)]

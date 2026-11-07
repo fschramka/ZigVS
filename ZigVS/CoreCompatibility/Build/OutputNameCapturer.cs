@@ -7,21 +7,11 @@ namespace ZigVS.CoreCompatibility.Build
     using System.Threading.Tasks;
     using ZigVS.CoreCompatibility.Processes;
 
-    /// <summary>
-    /// Runs the output name capturer as a custom build runner:
-    /// <c>zig build --build-file &lt;build.zig&gt; --build-runner &lt;capturer&gt; &lt;arguments of the real build&gt;</c>.
-    /// zig compiles build.zig in place, with its imports and build.zig.zon dependencies, and runs the
-    /// capturer instead of its standard build runner. The capturer runs build() and prints the installed
-    /// executable as the last line of stdout.
-    /// </summary>
-    /// <remarks>
-    /// Nothing is cached: zig caches the compiled runner itself, and a cache here would have to know every
-    /// file build.zig depends on.
-    /// </remarks>
     internal sealed class OutputNameCapturer : IOutputNameCapturer
     {
-        /// <summary>File name of the capturer, written to the configuration's intermediate directory.</summary>
         internal const string RunnerFileName = "ZigVSBuildInfoRunner.zig";
+
+        internal const string DebugArtifactVariable = "ZIGVS_DEBUG_ARTIFACT";
 
         readonly IProcessRunner m_ProcessRunner;
         readonly IDiagnosticOutput m_Output;
@@ -61,13 +51,19 @@ namespace ZigVS.CoreCompatibility.Build
                     " --build-runner " + CommandLine.Quote(runnerPath) +
                     " " + FolderModeBuildArguments.ConfigurationArguments(request.Configuration, request.IntermediateDirectory, request.OutputDirectory);
 
-                ProcessRunResult run = await m_ProcessRunner.RunAsync(new ProcessRunRequest
+                var processRequest = new ProcessRunRequest
                 {
                     FileName = request.ZigExePath,
                     Arguments = arguments,
                     WorkingDirectory = Path.GetDirectoryName(request.BuildFilePath),
                     Timeout = request.Timeout
-                }, cancellationToken).ConfigureAwait(false);
+                };
+                if (!string.IsNullOrWhiteSpace(request.DebugArtifactName))
+                {
+                    processRequest.Environment[DebugArtifactVariable] = request.DebugArtifactName.Trim();
+                }
+
+                ProcessRunResult run = await m_ProcessRunner.RunAsync(processRequest, cancellationToken).ConfigureAwait(false);
 
                 if (run.TimedOut)
                 {
@@ -102,7 +98,6 @@ namespace ZigVS.CoreCompatibility.Build
             }
         }
 
-        /// <summary>build() may print to stdout itself; the capturer prints the path last.</summary>
         static string LastNonEmptyLine(string text)
         {
             return text
