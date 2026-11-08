@@ -37,7 +37,7 @@ Implemented for Build, Rebuild and Clean (Build verified in VS):
   (Build) or the PowerShell command (Clean, Rebuild): output line by line to the *Build* pane,
   progress 10 % → creeping to 90 % → 100 % plus the build animation in the status bar, cancellation
   via the token, result as `BuildProjectIncrementalResult`. Only start and end of the bar are real,
-  the creep in between is time-based (see *Real build progress and the active step* below).
+  the creep in between is time-based (see *Dropped: real build progress* below).
 
 Errors and warnings of the build (`ZigDiagnosticParser`: `file:line:column: error|warning: message`
 and `error: message` without a location; notes, `the following build command failed with exit code
@@ -65,59 +65,6 @@ of other `build.zig` files), double-click jumps to the error, also into a sub-bu
 solution `build.zig`. The jump uses `IVsTextManager.NavigateToLineAndColumn` (as MPF's
 `IdeBuildLogger.NavigateTo`) with the 0-based line and column of the entry; `TaskProvider.Navigate`
 landed one line too high. Still to check: Clean removes the entries.
-
-### Real build progress and the active step
-
-Found while testing in VS: building a "solution" `build.zig` with several sub-builds shows nothing
-between the start line and the end line, so it is not visible what is being built. And the progress
-bar is not real: `FolderModeBuildRunner` reports 10 % when zig starts, then `AdvanceProgressAsync`
-adds 1/10 of the rest towards 90 % every 500 ms, purely by time, and 100 % when zig exits with 0.
-A 2-second and a 5-minute build move the same way.
-
-Why zig shows nothing in VS (`lib/std/Progress.zig`, `start`): without `ZIG_PROGRESS`, zig draws its
-"[n/m] step" tree only if stderr is a terminal (`enableAnsiEscapeCodes`, on Windows the fallback asks
-the console for its code page with the stderr handle, which fails for a pipe). VS redirects stderr,
-so `terminal_mode` stays `.off` and no progress is drawn. Errors, notes, the failed step tree and
-`failed command:` are normal stderr output and do reach VS. The console drawing is redrawn in place
-with cursor movements and cleared at the end, so capturing it (e.g. via ConPTY) would not give a
-usable log either.
-
-What zig offers instead, verified in zig 0.16's lib:
-
-- `ZIG_PROGRESS=<handle>`: on Windows `Io/Threaded.zig` (`scanEnviron`) parses the value as a
-  decimal handle (`u31`) and opens it with `.nonblocking = true`; `Progress.start` then sends the
-  tree there (`ipcThreadRun`) instead of drawing. This check comes before `disable_printing`
-  (`build_runner.zig` sets that for `--color off`), so it is not affected by it.
-- zig itself creates this pipe for its children (`Threaded.zig`, Windows spawn,
-  `windowsCreatePipe`): a named pipe, server end not inheritable, client end inheritable, both
-  `IO = .ASYNCHRONOUS`, inbound, quota `std.Progress.max_packet_len * 2`. ZigVS should create the
-  same kind (overlapped named pipe, inheritable client handle).
-- Message format (`writeIpc`), little endian, one full snapshot per message: `u8` node count `n`,
-  then `n` × `Node.Storage` (`extern struct`: `completed_count: u32`, `estimated_total_count: u32`
-  with 0 = unknown, `name: [120]u8` aligned to `usize`), then `n` × `Node.Parent` (`enum(u8)`, 255 =
-  root, 254 = unused, otherwise the index of the parent). First message after `initial_delay_ns`
-  (200 ms default), then every `refresh_rate_ns` (80 ms default).
-- Sub-builds are part of the tree: `Step/Run.zig` passes its progress node to the child process
-  (`spawn_options.progress_node`) unless stdio is inherited or `disable_zig_progress` is set. That is
-  how zig's own build runner shows the steps of `zig build-exe` and of sub-builds on the console.
-
-Plan:
-
-1. VS-free reader: create the pipe, set `ZIG_PROGRESS` in `ProcessRunRequest.Environment`, decode the
-   snapshots into a tree (name, completed, estimated total, parent). Unit tests with recorded
-   snapshots, integration test against real zig with a sub-build (`BuildZig.SubBuild`).
-2. `FolderModeBuildRunner`: real percentage from the root's `completed_count` /
-   `estimated_total_count` while it is known; the time-based creep stays as fallback when no
-   snapshot arrives (other zig version, pipe not accepted).
-3. Status bar text with the active step, e.g. `Building: compile exe app Debug [3/7]`.
-4. Optional: one line in the *Build* pane when a new step starts, so it is visible which sub-project
-   is building (to decide: Output lines or status bar only).
-5. Prototype for Build first; then Rebuild and Clean, which start zig through PowerShell.
-
-Risks to check with the prototype: zig opens the handle as non-blocking and creates it as an
-asynchronous pipe itself, so whether it accepts a pipe created by .NET only shows when running it;
-handle and environment variable have to pass through PowerShell for Rebuild/Clean; the format can
-change between zig releases (same upkeep as the capturer below).
 
 ### Keep the capturer in step with zig releases (recurring)
 
@@ -176,6 +123,29 @@ step runs with a cache folder in `%TEMP%\ZigVS\clean-cache`, so it may delete al
 `zig build <option Build>` in one command; the build only starts when Clean succeeded.
 Implemented in `FolderModeCleanCommand`, `FolderModeRebuildCommand` and `FolderModeScript` as
 PowerShell scripts passed with `-EncodedCommand`, so paths need no shell quoting.
+
+---
+
+## Dropped: real build progress and the active step
+
+Wanted: the "[n/m] step" display and sub-builds in the *Build* pane, and a real progress bar instead
+of the time-based creep in `FolderModeBuildRunner.AdvanceProgressAsync`. Dropped because zig 0.16
+offers no stable way to get it (checked 2026-11-08 with zig 0.16 on Linux, `strace`):
+
+- Without a terminal on stderr zig draws no progress, and VS redirects stderr.
+- `ZIG_PROGRESS=<handle>` reaches only the `zig` process itself, which reports "Compile Build
+  Script". `zig build` (`src/main.zig`, `cmdBuild`) starts the build runner without a progress node,
+  so `ZIG_PROGRESS` is removed from the runner's environment and no step is ever reported.
+- A sub-build Run step with inherited stdio (the default for `addSystemCommand`) is started without a
+  progress node too (`Step/Run.zig`, `!inherit`), so its steps are never reported either.
+- The format changed under the same variable name (node name `[40]u8` in A. Kelley's 2024 post,
+  `[120]u8` in 0.16).
+- What worked in a prototype, a patched copy of `lib/compiler/build_runner.zig` passed with
+  `--build-runner`, is too fragile. `--verbose` (commands as steps start, including
+  `cd <folder> && zig build`) plus `--summary all` (n/m at the end) was the remaining option; not
+  taken.
+
+Worth another look if zig's `zig build` passes its progress node on to the build runner.
 
 ---
 

@@ -52,7 +52,8 @@ namespace ZigVS
     public class Parameter
     {
         public const string c_PackageNameString = "ZigVS";
-        //   public const string c_PackageGuidString = "3fd9286d-949f-4d6e-a11a-1493feb6f915";
+        public const string c_PackageGuidString = "3fd9286d-949f-4d6e-a11a-1493feb6f915";
+        public static readonly Guid s_PackageGuid = new Guid(c_PackageGuidString);
 
         public const string c_languageName = "zig";
         public const string c_fileExtension = ".zig";

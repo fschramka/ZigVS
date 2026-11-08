@@ -47,8 +47,10 @@ a particular purpose and non-infringement.
 
 namespace ZigVS
 {
+    using Microsoft.VisualStudio;
     using Microsoft.VisualStudio.Shell;
-    using ZigVS.Options;
+    using Microsoft.VisualStudio.Shell.Interop;
+    using System;
 
     /// <summary>
     /// This is the class that implements the package exposed by this assembly.
@@ -68,7 +70,6 @@ namespace ZigVS
     /// </para>
     /// </remarks>
 #nullable enable
-#pragma warning disable CS8603
 
     // All menu item attribute
     [ProvideMenuResource("Menus.ctmenu", 1)]
@@ -78,20 +79,34 @@ namespace ZigVS
     // [Tool] -> [Option] -> [Text Editor] page attributes
 	[ProvideLanguageEditorOptionPage(typeof(DialogPageProvider.TextEditorAdvanced), Parameter.c_PackageNameString, "Advanced", "Zig options", "", 0)]
     // [Extensions] -> [ZigVS]
-    [ProvideToolWindow(typeof(ZigVS.ToolchainInstallerWindow))]
-    [ProvideToolWindow(typeof(ZigVS.PackageInstallerWindow))]
+    [ProvideToolWindow(typeof(ToolchainInstallerWindow))]
+    [ProvideToolWindow(typeof(PackageInstallerWindow))]
 
     public sealed class ZigVSPackage : Microsoft.VisualStudio.Project.ProjectPackage
     {
         static Package? s_Package;
+
         public static Package GetInstance()
         {
-            return s_Package;
+            Package? l_ZigVSPackage = s_Package;
+            if (l_ZigVSPackage != null)
+            {
+                return l_ZigVSPackage;
+            }
+
+            return ThreadHelper.JoinableTaskFactory.Run(LoadAsync);
         }
 
-        public ZigVSPackage()
+        private static async System.Threading.Tasks.Task<Package> LoadAsync()
         {
-            s_Package = this;
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+
+            var l_IVsShell = ServiceProvider.GlobalProvider.GetService(typeof(SVsShell)) as IVsShell
+                ?? throw new InvalidOperationException("SVsShell service is not available.");
+
+            Guid l_PackageGuid = Parameter.s_PackageGuid;
+            ErrorHandler.ThrowOnFailure(l_IVsShell.LoadPackage(ref l_PackageGuid, out IVsPackage l_IVsPackage));
+            return (Package)l_IVsPackage;
         }
 
         /// <summary>
@@ -100,6 +115,7 @@ namespace ZigVS
         /// </summary>
         protected override void Initialize()
         {
+            s_Package = this;
             base.Initialize();
 
             // Initialize Commands
@@ -145,5 +161,4 @@ namespace ZigVS
             base.Dispose(disposing);
         }
     }
-#pragma warning restore CS8603  
 }
