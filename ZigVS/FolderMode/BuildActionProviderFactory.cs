@@ -38,7 +38,7 @@ namespace ZigVS
 
         public IFileContextActionProvider CreateProvider(IWorkspace i_IWorkspace)
         {
-            return new BuildActionProvider(i_IWorkspace);
+            return new BuildActionProvider();
         }
 
         public IReadOnlyCollection<CommandID> GetSupportedVsCommands()
@@ -67,18 +67,11 @@ namespace ZigVS
 
         sealed class BuildActionProvider : IFileContextActionProvider
         {
-            readonly IWorkspace m_IWorkspace;
-
-            public BuildActionProvider(IWorkspace i_IWorkspace)
-            {
-                m_IWorkspace = i_IWorkspace;
-            }
-
             public Task<IReadOnlyList<IFileContextAction>> GetActionsAsync(string i_filePath, FileContext i_FileContext, CancellationToken i_CancellationToken)
             {
                 BuildCommand? l_BuildCommand = s_BuildCommands.FirstOrDefault(c => c.ContextTypeGuid == i_FileContext.ContextType);
                 IReadOnlyList<IFileContextAction> l_actions = i_FileContext.Context is ZigBuildContext l_ZigBuildContext && l_BuildCommand != null
-                    ? new IFileContextAction[] { new BuildAction(m_IWorkspace, i_FileContext, l_ZigBuildContext, l_BuildCommand) }
+                    ? new IFileContextAction[] { new BuildAction(i_FileContext, l_ZigBuildContext, l_BuildCommand) }
                     : Array.Empty<IFileContextAction>();
                 return Task.FromResult(l_actions);
             }
@@ -86,13 +79,11 @@ namespace ZigVS
 
         sealed class BuildAction : IFileContextAction, IVsCommandItem
         {
-            readonly IWorkspace m_IWorkspace;
             readonly ZigBuildContext m_ZigBuildContext;
             readonly BuildCommand m_BuildCommand;
 
-            public BuildAction(IWorkspace i_IWorkspace, FileContext i_FileContext, ZigBuildContext i_ZigBuildContext, BuildCommand i_BuildCommand)
+            public BuildAction(FileContext i_FileContext, ZigBuildContext i_ZigBuildContext, BuildCommand i_BuildCommand)
             {
-                m_IWorkspace = i_IWorkspace;
                 Source = i_FileContext;
                 m_ZigBuildContext = i_ZigBuildContext;
                 m_BuildCommand = i_BuildCommand;
@@ -113,6 +104,8 @@ namespace ZigVS
                 var l_StatusBarBuildProgress = new StatusBarBuildProgress(
                     m_BuildCommand.ProgressVerb + " " + m_ZigBuildContext.BuildFilePath + " (" + m_ZigBuildContext.BuildConfiguration + ")");
 
+                await BuildErrorList.ClearAsync(m_ZigBuildContext.BuildFilePath);
+
                 await TaskScheduler.Default;
                 var l_FolderModeBuildRunner = new FolderModeBuildRunner(new ProcessRunner(), l_BuildOutputPane, l_StatusBarBuildProgress);
                 FolderModeBuildResult l_FolderModeBuildResult = await l_FolderModeBuildRunner.RunAsync(new FolderModeBuildRequest
@@ -124,33 +117,13 @@ namespace ZigVS
                     Configuration = m_ZigBuildContext.BuildConfiguration
                 }, i_CancellationToken);
                 await l_BuildOutputPane.FlushAsync();
-                await ReportDiagnosticsAsync(l_FolderModeBuildResult.Diagnostics);
+                await BuildErrorList.ReplaceAsync(m_ZigBuildContext.BuildFilePath, l_FolderModeBuildResult.Diagnostics);
 
                 return new BuildProjectIncrementalResult(
                     l_FolderModeBuildResult.Success,
                     l_FolderModeBuildResult.Success ? 1 : 0,
                     l_FolderModeBuildResult.Success ? 0 : 1,
                     0);
-            }
-
-            async Task ReportDiagnosticsAsync(IReadOnlyList<ZigDiagnostic> i_ZigDiagnostics)
-            {
-                IBuildMessageService? l_IBuildMessageService = m_IWorkspace.GetBuildMessageService();
-                if (l_IBuildMessageService == null || i_ZigDiagnostics.Count == 0)
-                {
-                    return;
-                }
-
-                BuildMessage[] l_BuildMessages = i_ZigDiagnostics.Select(d => new BuildMessage
-                {
-                    Type = d.Severity == ZigDiagnosticSeverity.Warning ? BuildMessage.TaskType.Warning : BuildMessage.TaskType.Error,
-                    TaskText = d.Message,
-                    File = d.File,
-                    LineNumber = d.Line,
-                    ColumnNumber = d.Column,
-                    ProjectFile = m_ZigBuildContext.BuildFilePath
-                }).ToArray();
-                await l_IBuildMessageService.ReportBuildMessages(l_BuildMessages);
             }
         }
     }

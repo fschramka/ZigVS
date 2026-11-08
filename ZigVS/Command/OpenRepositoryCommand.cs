@@ -84,7 +84,7 @@ namespace ZigVS.Command
             ThreadHelper.ThrowIfNotOnUIThread();
             try
             {
-                string l_URLString = "https://github.com/luckystar-studio/ZigVS";
+                string l_URLString = "https://github.com/fschramka/ZigVS";
 
                 if (string.IsNullOrEmpty(l_URLString))
                 {

@@ -73,6 +73,10 @@ namespace ZigVS.Tests.Build
         [DataRow("install")]
         [DataRow(@"└─ install game")]
         [DataRow("")]
+        [DataRow("error: the following build command failed with exit code 1:")]
+        [DataRow("error: the following build command failed with exit code 255:")]
+        [DataRow("error: 1 compilation errors")]
+        [DataRow("error: 12 compilation errors")]
         public void OtherLines_AreNotDiagnostics(string line)
         {
             Assert.IsNull(ZigDiagnosticParser.Parse(line, ProjectDirectory));

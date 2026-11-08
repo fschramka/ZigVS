@@ -14,6 +14,10 @@ namespace ZigVS.CoreCompatibility.Build
             @"^(?<kind>error|warning): (?<message>.+)$",
             RegexOptions.Compiled);
 
+        static readonly Regex s_BuildSummaryRegex = new Regex(
+            @"^(the following build command failed with exit code \d+:|\d+ compilation errors?)$",
+            RegexOptions.Compiled);
+
         internal static ZigDiagnostic? Parse(string line, string workingDirectory)
         {
             if (string.IsNullOrEmpty(line))
@@ -35,7 +39,7 @@ namespace ZigVS.CoreCompatibility.Build
             }
 
             Match unlocated = s_UnlocatedRegex.Match(line);
-            if (unlocated.Success)
+            if (unlocated.Success && !s_BuildSummaryRegex.IsMatch(unlocated.Groups["message"].Value))
             {
                 return new ZigDiagnostic
                 {

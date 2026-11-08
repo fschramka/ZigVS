@@ -39,13 +39,19 @@ Implemented for Build, Rebuild and Clean (Build verified in VS):
   via the token, result as `BuildProjectIncrementalResult`.
 
 Errors and warnings of the build (`ZigDiagnosticParser`: `file:line:column: error|warning: message`
-and `error: message` without a location, notes skipped, duplicates removed) go to the *Error List*
-through `IBuildMessageService.ReportBuildMessages` after the run, without `LogMessage` (the text is
-already in the *Build* pane). Before this, the *Error List* only showed ZLS diagnostics.
+and `error: message` without a location; notes, `the following build command failed with exit code
+N:` and `N compilation errors` skipped; duplicates removed) go to the *Error List* through
+`BuildErrorList`, an `ErrorListProvider` with `ErrorTask`s in `TaskCategory.BuildCompile` (pattern of
+MPF's `IdeBuildLogger.cs`): the entries of a `build.zig` are cleared when Build/Rebuild/Clean
+starts and replaced at the end; line and column are 0-based there. `IBuildMessageService` is not
+used: it has no way to remove entries (they piled up with every build), and its native side crashed
+with an `AccessViolationException` for messages with empty fields. ZLS diagnostics are handled by
+VS's LSP client (`publishDiagnostics` replaces the list per file), not by ZigVS.
 
 Check in VS: *Clean* and *Rebuild* run once each, with progress, output and cancellation like Build.
-Build errors appear with *Build Only*; double-click opens the right line (zig's numbers are 1-based
-and passed as they are); errors of the previous build disappear on the next build.
+Verified in VS: build errors appear with *Build Only* and are replaced on each build. Still to
+check: double-click opens the file at the error line (`TaskProvider.Navigate` puts the cursor at the
+start of the line, not at the column), Clean removes the entries.
 Open: optionally real progress from `ZIG_PROGRESS`.
 
 ### Keep the capturer in step with zig releases (recurring)

@@ -632,8 +632,8 @@ ___
   * [Q&A Page](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS&ssr=false#qna)  
   * [Rating & Review Page](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS&ssr=false#review-details)
 
-* [ZigVS Github](https://github.com/luckystar-studio/ZigVS)  
-  * [Issues Page](https://github.com/luckystar-studio/ZigVS/issues)
+* [ZigVS Github](https://github.com/fschramka/ZigVS)  
+  * [Issues Page](https://github.com/fschramka/ZigVS/issues)
 
 ___
 # License

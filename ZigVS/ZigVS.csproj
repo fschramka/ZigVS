@@ -58,6 +58,7 @@
     <WarningLevel>4</WarningLevel>
     <NoWarn>1603</NoWarn>
     <CopyVsixExtensionFiles>False</CopyVsixExtensionFiles>
+    <DeployExtension>True</DeployExtension>
     <UseVSHostingProcess>true</UseVSHostingProcess>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
@@ -138,6 +139,7 @@
     <Compile Include="Editor\ZLS.cs" />
     <Compile Include="FolderMode\Build.cs" />
     <Compile Include="FolderMode\BuildActionProviderFactory.cs" />
+    <Compile Include="FolderMode\BuildErrorList.cs" />
     <Compile Include="FolderMode\BuildOutputPane.cs" />
     <Compile Include="FolderMode\StatusBarBuildProgress.cs" />
     <Compile Include="FolderMode\ZigBuildContext.cs" />
