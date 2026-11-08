@@ -33,6 +33,7 @@ namespace ZigVS.CoreCompatibility.Build
             script.AppendLine("$zig = " + Literal(request.ZigExePath));
             script.AppendLine("$configurationArguments = " + ArrayLiteral(configurationArguments));
             script.AppendLine("$projectCleanArguments = " + ArrayLiteral(projectCleanArguments));
+            script.AppendLine("$verboseArguments = " + ArrayLiteral(request.Verbose ? new[] { FolderModeBuildArguments.VerboseArgument } : new string[0]));
             script.AppendLine("$directories = " + ArrayLiteral(new[] { request.OutputDirectory, request.IntermediateDirectory }));
             script.AppendLine("$cmd = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'");
             script.Append(@"
@@ -50,14 +51,14 @@ function Remove-ZigVSDirectory([string] $Path) {
 function Invoke-ZigVSAutomaticClean {
     $steps = & $zig build -l @configurationArguments
     if ($LASTEXITCODE -eq 0 -and ($steps | Where-Object { $_ -match '^  clean( |$)' })) {
-        Write-Host 'Running the clean step of build.zig.'
-        & $zig build clean @projectCleanArguments | Out-Host
+        [Console]::Out.WriteLine('Running the clean step of build.zig.')
+        & $zig build clean @verboseArguments @projectCleanArguments | Out-Host
         return $LASTEXITCODE
     }
 
     $failed = $false
     foreach ($directory in $directories) {
-        Write-Host ""Deleting '$directory'.""
+        [Console]::Out.WriteLine(""Deleting '$directory'."")
         if (-not (Remove-ZigVSDirectory $directory)) {
             [Console]::Error.WriteLine(""error: Clean could not delete '$directory'. A file in it is in use; close the program that uses it (e.g. the running exe, Explorer, a terminal in that folder) and try again."")
             $failed = $true
@@ -68,7 +69,7 @@ function Invoke-ZigVSAutomaticClean {
 }
 
 function Invoke-ZigVSStep([string[]] $Step) {
-    & $zig build @Step --verbose @configurationArguments | Out-Host
+    & $zig build @Step @verboseArguments @configurationArguments | Out-Host
     return $LASTEXITCODE
 }
 ");

@@ -1,6 +1,7 @@
 namespace ZigVS.Tests.Build
 {
     using System;
+    using System.Linq;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
     using ZigVS.CoreCompatibility.Build;
     using ZigVS.Tests.Infrastructure;
@@ -40,6 +41,26 @@ namespace ZigVS.Tests.Build
             CollectionAssert.Contains(arguments, "-Doptimize=ReleaseFast");
             Assert.AreEqual(@"C:\Dev\Game\.zig-cache\x86_64-windows-ReleaseFast", ValueOf(arguments, "--cache-dir"));
             Assert.AreEqual(@"C:\Dev\Game\zig-out\x86_64-windows-ReleaseFast", ValueOf(arguments, "--prefix-exe-dir"));
+        }
+
+        [TestMethod]
+        public void Create_WithoutVerbose_ZigGetsNoVerboseArgument()
+        {
+            string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(
+                "x86_64-windows|Debug", @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug"));
+
+            CollectionAssert.DoesNotContain(arguments, "--verbose");
+            Assert.AreEqual("build", arguments[0]);
+            Assert.AreEqual("-Dtarget=x86_64-windows", arguments[1]);
+        }
+
+        [TestMethod]
+        public void Create_WithVerbose_ZigGetsVerboseArgumentAfterTheStep()
+        {
+            string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(
+                "x86_64-windows|Debug", @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug", "install", verbose: true));
+
+            CollectionAssert.AreEqual(new[] { "build", "install", "--verbose" }, arguments.Take(3).ToArray());
         }
 
         [DataTestMethod]

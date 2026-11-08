@@ -51,7 +51,6 @@ namespace ZigVS
     using ZigVS.CoreCompatibility.Build;
     using Microsoft.VisualStudio.Workspace;
     using Microsoft.VisualStudio.Workspace.Build;
-    using Microsoft.VisualStudio.Workspace.Extensions.Build;
     using System.Collections.Generic;
     using System.IO;
     using System.Threading;
@@ -91,30 +90,12 @@ namespace ZigVS
 
                     foreach (var l_configuration in Build.ConfigurationList())
                     {
-                        {
-                            string l_commandOptionString = Build.CreateBuildCommand(
-                                Path.GetDirectoryName(i_filePath),
-                                l_configuration,
-                                l_FolderModeOptions.BuildCommand_build);
-                            var l_LaunchCommand = new LaunchCommand(
-                                buildToolPath,
-                                l_commandOptionString,
-                                LaunchCommandOption.None,
-                                workingDirectory: Path.GetDirectoryName(i_filePath),
-                                projectFullPath: i_filePath);
-
-                            var l_BuildActionContext = new BuildActionContext(new LaunchCommand[] { l_LaunchCommand }, l_configuration);
-
-                            l_fileContextList.Add(
-                                new FileContext(
-                                    FileContextProviderFactory.s_ProviderTypeGuid,
-                                    BuildContextTypes.BuildContextTypeGuid,
-                                    l_BuildActionContext,
-                                    new string[] { i_filePath }
-                                )
-                            );
-                        }
                         string l_workingDirectory = Path.GetDirectoryName(i_filePath);
+                        var l_BuildCommand = new ProcessCommand
+                        {
+                            FileName = buildToolPath,
+                            Arguments = Build.CreateBuildCommand(l_workingDirectory, l_configuration, l_FolderModeOptions.BuildCommand_build, l_FolderModeOptions.VerboseCompilerOutput)
+                        };
                         var l_CleanRequest = new FolderModeCleanCommandRequest
                         {
                             ZigExePath = buildToolPath,
@@ -122,12 +103,15 @@ namespace ZigVS
                             IntermediateDirectory = Build.GetIntermediatePath(l_workingDirectory, l_configuration),
                             OutputDirectory = Build.GetOutputPath(l_workingDirectory, l_configuration),
                             ConfiguredStep = l_FolderModeOptions.BuildCommand_clean,
-                            BuildStep = l_FolderModeOptions.BuildCommand_build
+                            BuildStep = l_FolderModeOptions.BuildCommand_build,
+                            Verbose = l_FolderModeOptions.VerboseCompilerOutput
                         };
                         l_fileContextList.Add(CreateFileContext(
-                            FolderModeCleanCommand.Create(l_CleanRequest), BuildContextTypes.CleanContextTypeGuid, l_configuration, i_filePath));
+                            BuildContextTypes.BuildContextTypeGuid, l_BuildCommand, l_configuration, l_workingDirectory, i_filePath));
                         l_fileContextList.Add(CreateFileContext(
-                            FolderModeRebuildCommand.Create(l_CleanRequest), BuildContextTypes.RebuildContextTypeGuid, l_configuration, i_filePath));
+                            BuildContextTypes.CleanContextTypeGuid, FolderModeCleanCommand.Create(l_CleanRequest), l_configuration, l_workingDirectory, i_filePath));
+                        l_fileContextList.Add(CreateFileContext(
+                            BuildContextTypes.RebuildContextTypeGuid, FolderModeRebuildCommand.Create(l_CleanRequest), l_configuration, l_workingDirectory, i_filePath));
                     }
                     return await Task.FromResult(l_fileContextList.ToArray());
                 }
@@ -136,19 +120,12 @@ namespace ZigVS
             return FileContext.EmptyFileContexts;
         }
 
-        static FileContext CreateFileContext(ProcessCommand i_Command, System.Guid i_contextType, string i_configuration, string i_filePath)
+        static FileContext CreateFileContext(System.Guid i_contextType, ProcessCommand i_Command, string i_configuration, string i_workingDirectory, string i_filePath)
         {
-            var l_LaunchCommand = new LaunchCommand(
-                i_Command.FileName,
-                i_Command.Arguments,
-                LaunchCommandOption.None,
-                workingDirectory: Path.GetDirectoryName(i_filePath),
-                projectFullPath: i_filePath);
-
             return new FileContext(
                 FileContextProviderFactory.s_ProviderTypeGuid,
                 i_contextType,
-                new BuildActionContext(new LaunchCommand[] { l_LaunchCommand }, i_configuration),
+                new ZigBuildContext(i_configuration, i_Command, i_workingDirectory, i_filePath),
                 new string[] { i_filePath });
         }
     }

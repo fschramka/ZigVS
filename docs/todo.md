@@ -24,10 +24,29 @@ implements `IVsCommandItem` with `CommandGroup` `16537f6e-cb14-44da-b087-d1387ce
 (with a `ZIG_PROGRESS` pipe), writes the output to the *Build* pane (or `IBuildMessageService`, which
 can also fill the *Error List*), and updates the status bar (`IVsStatusbar.Progress`).
 
-Decision needed: this replaces how every folder mode Build/Rebuild/Clean is run (output, error
-handling, cancellation), and the API details can only be verified in VS. Plan: a prototype for
-Build only, verified in the Experimental Instance; then Rebuild/Clean. Fallback without the
-`ZIG_PROGRESS` protocol: advance from 10 % to 100 % while zig runs.
+Implemented for Build, Rebuild and Clean (Build verified in VS):
+
+- `FileContextProvider` returns a `ZigBuildContext` (`IBuildConfigurationContext`) for all three
+  instead of a `BuildActionContext`, so VS's own LaunchCommand action handles none of them.
+- `BuildActionProviderFactory` (`[ExportFileContextActionProvider]` for the build, rebuild and clean
+  context types, `IVsCommandActionProvider`, `VsCommandActionProviderOptions.SupportVsCommands`)
+  returns a `BuildAction` (`IFileContextAction`, `IVsCommandItem`, command group `16537f6e-…`,
+  `0x1000` build, `0x1010` rebuild, `0x1020` clean). Pattern taken from Node.js Tools
+  (`TypeScriptActionProviderFactory.cs`).
+- `BuildAction.ExecuteAsync` runs `FolderModeBuildRunner` (VS-free, tested) with the zig command
+  (Build) or the PowerShell command (Clean, Rebuild): output line by line to the *Build* pane,
+  progress 10 % → creeping to 90 % → 100 % plus the build animation in the status bar, cancellation
+  via the token, result as `BuildProjectIncrementalResult`.
+
+Errors and warnings of the build (`ZigDiagnosticParser`: `file:line:column: error|warning: message`
+and `error: message` without a location, notes skipped, duplicates removed) go to the *Error List*
+through `IBuildMessageService.ReportBuildMessages` after the run, without `LogMessage` (the text is
+already in the *Build* pane). Before this, the *Error List* only showed ZLS diagnostics.
+
+Check in VS: *Clean* and *Rebuild* run once each, with progress, output and cancellation like Build.
+Build errors appear with *Build Only*; double-click opens the right line (zig's numbers are 1-based
+and passed as they are); errors of the previous build disappear on the next build.
+Open: optionally real progress from `ZIG_PROGRESS`.
 
 ### Keep the capturer in step with zig releases (recurring)
 

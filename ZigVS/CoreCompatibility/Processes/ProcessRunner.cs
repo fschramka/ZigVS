@@ -3,6 +3,7 @@ namespace ZigVS.CoreCompatibility.Processes
     using System;
     using System.Diagnostics;
     using System.IO;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -46,8 +47,8 @@ namespace ZigVS.CoreCompatibility.Processes
                 process.Exited += (sender, e) => exited.TrySetResult(true);
 
                 process.Start();
-                Task<string> standardOutput = process.StandardOutput.ReadToEndAsync();
-                Task<string> standardError = process.StandardError.ReadToEndAsync();
+                Task<string> standardOutput = ReadLinesAsync(process.StandardOutput, request.OutputLine);
+                Task<string> standardError = ReadLinesAsync(process.StandardError, request.OutputLine);
 
                 bool timedOut = false;
                 using (var timeout = new CancellationTokenSource())
@@ -92,6 +93,19 @@ namespace ZigVS.CoreCompatibility.Processes
                     TimedOut = timedOut
                 };
             }
+        }
+
+        static async Task<string> ReadLinesAsync(StreamReader reader, Action<string>? outputLine)
+        {
+            var text = new StringBuilder();
+            string? line;
+            while ((line = await reader.ReadLineAsync().ConfigureAwait(false)) != null)
+            {
+                text.AppendLine(line);
+                outputLine?.Invoke(line);
+            }
+
+            return text.ToString();
         }
 
         static void KillProcessTree(Process process)

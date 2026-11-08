@@ -26,6 +26,31 @@ namespace ZigVS.Tests.Build
         }
 
         [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public async Task VerboseCompilerOutput_ShowsCompilerCommandsOnlyWhenEnabledAsync(bool verbose)
+        {
+            using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game")))
+            {
+                FolderModeCleanCommandRequest request = FolderModeCommands.Request(project, "");
+                request.Verbose = verbose;
+
+                ProcessRunResult result = await FolderModeCommands.RunAsync(project, FolderModeRebuildCommand.Create(request), "Rebuild");
+
+                Assert.AreEqual(0, result.ExitCode, "Rebuild failed." + Describe(result));
+                string text = result.StandardOutput + result.StandardError;
+                if (verbose)
+                {
+                    TestAssert.Contains(text, "build-exe", "zig's commands are missing although verbose output is on.");
+                }
+                else
+                {
+                    TestAssert.DoesNotContain(text, "build-exe", "zig printed its commands although verbose output is off.");
+                }
+            }
+        }
+
+        [DataTestMethod]
         [DataRow("uninstall")]
         [DataRow("")]
         public async Task ProjectWithoutCleanStep_StaleFilesAreDeletedAndExeIsBuiltAsync(string configuredCleanStep)
@@ -77,6 +102,21 @@ namespace ZigVS.Tests.Build
                 Assert.AreEqual(0, result.ExitCode, "Rebuild failed." + Describe(result));
                 Assert.IsFalse(File.Exists(FolderModeCommands.StaleCacheFile(project, Debug)), "Clean did not run." + Describe(result));
                 Assert.IsTrue(File.Exists(Path.Combine(project.Directory, "package-ran.txt")), "The configured build step did not run." + Describe(result));
+            }
+        }
+
+        [TestMethod]
+        public async Task CompileError_ZigErrorIsWrittenAsPlainTextAsync()
+        {
+            using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game")))
+            {
+                project.WriteFile("src/main.zig", "pub fn main() void {\n    zigvs_undeclared_identifier();\n}\n");
+
+                ProcessRunResult result = await RunRebuildAsync(project, "");
+
+                Assert.AreNotEqual(0, result.ExitCode, "Rebuild succeeded although main.zig does not compile." + Describe(result));
+                TestAssert.Contains(result.StandardOutput + result.StandardError, "zigvs_undeclared_identifier");
+                TestAssert.Contains(result.StandardOutput, "Deleting '", "The clean messages are not plain text on stdout." + Describe(result));
             }
         }
 

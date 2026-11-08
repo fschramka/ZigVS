@@ -3,6 +3,7 @@ namespace ZigVS.Tests.Processes
     using System;
     using System.Diagnostics;
     using System.IO;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -50,6 +51,25 @@ namespace ZigVS.Tests.Processes
             ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(30), () => runner.RunAsync(request, CancellationToken.None), "cmd.exe");
 
             Assert.AreEqual("level-editor", result.StandardOutput.Trim());
+        }
+
+        [TestMethod]
+        public async Task OutputLine_ReceivesEveryLineOfStdoutAndStderrWhileTheProcessRunsAsync()
+        {
+            var runner = new ProcessRunner();
+            var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+
+            ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromSeconds(30), () => runner.RunAsync(new ProcessRunRequest
+            {
+                FileName = s_Cmd,
+                Arguments = "/d /c \"echo first& echo second 1>&2& echo third\"",
+                WorkingDirectory = Environment.SystemDirectory,
+                Timeout = TimeSpan.FromSeconds(30),
+                OutputLine = lines.Enqueue
+            }, CancellationToken.None), "cmd.exe");
+
+            Assert.AreEqual(0, result.ExitCode);
+            CollectionAssert.AreEquivalent(new[] { "first", "second", "third" }, lines.Select(l => l.Trim()).ToArray());
         }
 
         [TestMethod]

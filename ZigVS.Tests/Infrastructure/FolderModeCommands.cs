@@ -94,13 +94,17 @@ namespace ZigVS.Tests.Infrastructure
         {
             try
             {
-                return await TestAssert.CompletesWithinAsync(TimeSpan.FromMinutes(4), () => new ProcessRunner().RunAsync(new ProcessRunRequest
+                ProcessRunResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromMinutes(4), () => new ProcessRunner().RunAsync(new ProcessRunRequest
                 {
                     FileName = command.FileName,
                     Arguments = command.Arguments,
                     WorkingDirectory = project.Directory,
                     Timeout = TimeSpan.FromMinutes(4)
                 }, CancellationToken.None), what);
+                string text = result.StandardOutput + result.StandardError;
+                TestAssert.DoesNotContain(text, "CLIXML", "PowerShell serialized a stream instead of writing text." + Describe(result));
+                TestAssert.DoesNotContain(text, "<Objs", "PowerShell serialized a stream instead of writing text." + Describe(result));
+                return result;
             }
             finally
             {

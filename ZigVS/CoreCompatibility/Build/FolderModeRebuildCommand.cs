@@ -19,7 +19,7 @@ namespace ZigVS.CoreCompatibility.Build
             var script = new StringBuilder(FolderModeScript.Prelude(request));
             script.AppendLine("$exitCode = " + clean);
             script.AppendLine("if ($exitCode -ne 0) { exit $exitCode }");
-            script.AppendLine("Write-Host 'Building.'");
+            script.AppendLine("[Console]::Out.WriteLine('Building.')");
             script.AppendLine("exit (Invoke-ZigVSStep -Step " + FolderModeScript.StepArray(request.BuildStep) + ")");
             return FolderModeScript.Command(script.ToString());
         }

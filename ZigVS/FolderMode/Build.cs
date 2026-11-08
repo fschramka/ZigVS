@@ -108,13 +108,14 @@ namespace ZigVS
         }
 
         public static string CreateBuildCommand(
-            string i_workingDirectoryString, System.String i_ConfigurationString, string i_commandString = "")
+            string i_workingDirectoryString, System.String i_ConfigurationString, string i_commandString = "", bool i_verbose = false)
         {
             return FolderModeBuildArguments.Create(
                 i_ConfigurationString,
                 GetIntermediatePath(i_workingDirectoryString, i_ConfigurationString),
                 GetOutputPath(i_workingDirectoryString, i_ConfigurationString),
-                i_commandString);
+                i_commandString,
+                i_verbose);
         }
 
         public static string GetIntermediatePath(string i_workingDirectoryString, System.String? i_ConfigurationString)

@@ -25,6 +25,13 @@ namespace ZigVS.CoreCompatibility
         void WriteLine(string message);
     }
 
+    internal interface IBuildProgress
+    {
+        Task ReportAsync(int percent);
+
+        Task CompleteAsync();
+    }
+
     internal interface ITestResultParser
     {
         ZigTestParseResult Parse(ZigTestProcessOutput output);
@@ -76,6 +83,7 @@ namespace ZigVS.CoreCompatibility
         public string WorkingDirectory { get; set; } = string.Empty;
         public TimeSpan? Timeout { get; set; }
         public IDictionary<string, string> Environment { get; set; } = new Dictionary<string, string>();
+        public Action<string>? OutputLine { get; set; }
     }
 
     internal sealed class ProcessRunResult
@@ -92,6 +100,46 @@ namespace ZigVS.CoreCompatibility
         public string Arguments { get; set; } = string.Empty;
     }
 
+    internal enum FolderModeOperation
+    {
+        Build,
+        Rebuild,
+        Clean
+    }
+
+    internal sealed class FolderModeBuildRequest
+    {
+        public FolderModeOperation Operation { get; set; } = FolderModeOperation.Build;
+        public ProcessCommand Command { get; set; } = new ProcessCommand();
+        public string WorkingDirectory { get; set; } = string.Empty;
+        public string BuildFilePath { get; set; } = string.Empty;
+        public string Configuration { get; set; } = string.Empty;
+        public TimeSpan ProgressInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+    }
+
+    internal sealed class FolderModeBuildResult
+    {
+        public bool Success { get; set; }
+        public bool Canceled { get; set; }
+        public int ExitCode { get; set; }
+        public IReadOnlyList<ZigDiagnostic> Diagnostics { get; set; } = new ZigDiagnostic[0];
+    }
+
+    internal enum ZigDiagnosticSeverity
+    {
+        Error,
+        Warning
+    }
+
+    internal sealed class ZigDiagnostic
+    {
+        public ZigDiagnosticSeverity Severity { get; set; }
+        public string File { get; set; } = string.Empty;
+        public int Line { get; set; }
+        public int Column { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
     internal sealed class FolderModeCleanCommandRequest
     {
         public string ZigExePath { get; set; } = string.Empty;
@@ -100,6 +148,7 @@ namespace ZigVS.CoreCompatibility
         public string OutputDirectory { get; set; } = string.Empty;
         public string ConfiguredStep { get; set; } = string.Empty;
         public string BuildStep { get; set; } = string.Empty;
+        public bool Verbose { get; set; }
     }
 
     internal sealed class BuildArtifactResolutionResult

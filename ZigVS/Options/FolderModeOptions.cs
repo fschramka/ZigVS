@@ -87,6 +87,12 @@ namespace ZigVS
         [DefaultValue("")]
         public string BuildCommand_clean { get; set; } = "";
 
+        [Category("3) Command")]
+        [DisplayName("Use verbose compiler output")]
+        [Description("Pass --verbose to zig build: the Build output shows every command zig runs.")]
+        [DefaultValue(false)]
+        public bool VerboseCompilerOutput { get; set; } = false;
+
         [Category("4) Directory")]
         [DisplayName("Intermediate Directory Name")]
         [Description("Intermediate Directory Name.")]

@@ -1,6 +1,7 @@
 namespace ZigVS.CoreCompatibility.Build
 {
     using System.Linq;
+    using System.Text;
     using ZigVS.CoreCompatibility.Processes;
 
     internal static class FolderModeBuildArguments
@@ -8,9 +9,23 @@ namespace ZigVS.CoreCompatibility.Build
         const char c_platformSplitter = '-';
         const char c_configurationSplitter = '|';
 
-        internal static string Create(string configuration, string intermediateDirectory, string outputDirectory, string step = "")
+        internal const string VerboseArgument = "--verbose";
+
+        internal static string Create(string configuration, string intermediateDirectory, string outputDirectory, string step = "", bool verbose = false)
         {
-            return "build " + step + " --verbose " + ConfigurationArguments(configuration, intermediateDirectory, outputDirectory);
+            var arguments = new StringBuilder("build ");
+            string trimmedStep = (step ?? string.Empty).Trim();
+            if (trimmedStep.Length > 0)
+            {
+                arguments.Append(trimmedStep).Append(' ');
+            }
+
+            if (verbose)
+            {
+                arguments.Append(VerboseArgument).Append(' ');
+            }
+
+            return arguments.Append(ConfigurationArguments(configuration, intermediateDirectory, outputDirectory)).ToString();
         }
 
         internal static string ConfigurationArguments(string configuration, string intermediateDirectory, string outputDirectory)

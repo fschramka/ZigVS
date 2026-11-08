@@ -1,0 +1,67 @@
+namespace ZigVS.CoreCompatibility.Build
+{
+    using System;
+    using System.IO;
+    using System.Text.RegularExpressions;
+
+    internal static class ZigDiagnosticParser
+    {
+        static readonly Regex s_LocatedRegex = new Regex(
+            @"^(?<file>.+?):(?<line>\d+):(?<column>\d+): (?<kind>error|warning): (?<message>.*)$",
+            RegexOptions.Compiled);
+
+        static readonly Regex s_UnlocatedRegex = new Regex(
+            @"^(?<kind>error|warning): (?<message>.+)$",
+            RegexOptions.Compiled);
+
+        internal static ZigDiagnostic? Parse(string line, string workingDirectory)
+        {
+            if (string.IsNullOrEmpty(line))
+            {
+                return null;
+            }
+
+            Match located = s_LocatedRegex.Match(line);
+            if (located.Success)
+            {
+                return new ZigDiagnostic
+                {
+                    Severity = Severity(located.Groups["kind"].Value),
+                    File = FullPath(located.Groups["file"].Value, workingDirectory),
+                    Line = int.Parse(located.Groups["line"].Value),
+                    Column = int.Parse(located.Groups["column"].Value),
+                    Message = located.Groups["message"].Value
+                };
+            }
+
+            Match unlocated = s_UnlocatedRegex.Match(line);
+            if (unlocated.Success)
+            {
+                return new ZigDiagnostic
+                {
+                    Severity = Severity(unlocated.Groups["kind"].Value),
+                    Message = unlocated.Groups["message"].Value
+                };
+            }
+
+            return null;
+        }
+
+        static ZigDiagnosticSeverity Severity(string kind) =>
+            kind == "warning" ? ZigDiagnosticSeverity.Warning : ZigDiagnosticSeverity.Error;
+
+        static string FullPath(string file, string workingDirectory)
+        {
+            try
+            {
+                return Path.IsPathRooted(file) || string.IsNullOrEmpty(workingDirectory)
+                    ? Path.GetFullPath(file)
+                    : Path.GetFullPath(Path.Combine(workingDirectory, file));
+            }
+            catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is PathTooLongException)
+            {
+                return file;
+            }
+        }
+    }
+}

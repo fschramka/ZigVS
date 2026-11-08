@@ -21,7 +21,7 @@ namespace ZigVS.CoreCompatibility.Build
             return new ProcessCommand
             {
                 FileName = request.ZigExePath,
-                Arguments = FolderModeBuildArguments.Create(request.Configuration, request.IntermediateDirectory, request.OutputDirectory, request.ConfiguredStep.Trim())
+                Arguments = FolderModeBuildArguments.Create(request.Configuration, request.IntermediateDirectory, request.OutputDirectory, request.ConfiguredStep, request.Verbose)
             };
         }
 

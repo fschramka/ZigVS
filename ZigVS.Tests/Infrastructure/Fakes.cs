@@ -27,6 +27,34 @@ namespace ZigVS.Tests.Infrastructure
         }
     }
 
+    internal sealed class RecordingBuildProgress : IBuildProgress
+    {
+        readonly List<int> m_Reports = new List<int>();
+
+        public IReadOnlyList<int> Reports
+        {
+            get { lock (m_Reports) { return m_Reports.ToArray(); } }
+        }
+
+        public bool Completed { get; private set; }
+
+        public Task ReportAsync(int percent)
+        {
+            lock (m_Reports)
+            {
+                m_Reports.Add(percent);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public Task CompleteAsync()
+        {
+            Completed = true;
+            return Task.CompletedTask;
+        }
+    }
+
     internal sealed class FakeProcessRunner : IProcessRunner
     {
         readonly Func<ProcessRunRequest, Task<ProcessRunResult>> m_Handler;
