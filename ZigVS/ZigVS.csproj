@@ -245,8 +245,6 @@
     <Content Include="Editor\Snippets\while.snippet">
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
-    <None Include="public_manifest.json" />
-    <None Include="Publish.ps1" />
     <None Include="Test\HowToIntegrateUnitTestWithTestExplorer.pdf" />
     <Resource Include="Resources\file_icon.16.16.png" />
     <Content Include="Resources\ziglang_logo_icon.png">
