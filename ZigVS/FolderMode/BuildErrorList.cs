@@ -2,9 +2,10 @@ namespace ZigVS
 {
     using System;
     using System.Collections.Generic;
-    using System.Linq;
     using Microsoft.VisualStudio;
     using Microsoft.VisualStudio.Shell;
+    using Microsoft.VisualStudio.Shell.Interop;
+    using Microsoft.VisualStudio.TextManager.Interop;
     using ZigVS.CoreCompatibility;
     using Task = System.Threading.Tasks.Task;
 
@@ -26,12 +27,13 @@ namespace ZigVS
             return s_ErrorListProvider;
         }
 
-        public static Task ClearAsync(string i_buildFilePath)
+        public static async Task ClearAsync()
         {
-            return ReplaceAsync(i_buildFilePath, Array.Empty<ZigDiagnostic>());
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            GetErrorListProvider().Tasks.Clear();
         }
 
-        public static async Task ReplaceAsync(string i_buildFilePath, IReadOnlyList<ZigDiagnostic> i_ZigDiagnostics)
+        public static async Task AddAsync(IReadOnlyList<ZigDiagnostic> i_ZigDiagnostics)
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             ErrorListProvider l_ErrorListProvider = GetErrorListProvider();
@@ -39,19 +41,10 @@ namespace ZigVS
             l_ErrorListProvider.SuspendRefresh();
             try
             {
-                BuildErrorTask[] l_previousTasks = l_ErrorListProvider.Tasks
-                    .OfType<BuildErrorTask>()
-                    .Where(t => string.Equals(t.BuildFilePath, i_buildFilePath, StringComparison.OrdinalIgnoreCase))
-                    .ToArray();
-                foreach (BuildErrorTask l_BuildErrorTask in l_previousTasks)
-                {
-                    l_ErrorListProvider.Tasks.Remove(l_BuildErrorTask);
-                }
-
                 foreach (ZigDiagnostic l_ZigDiagnostic in i_ZigDiagnostics)
                 {
                     bool l_isWarning = l_ZigDiagnostic.Severity == ZigDiagnosticSeverity.Warning;
-                    var l_BuildErrorTask = new BuildErrorTask(i_buildFilePath)
+                    var l_ErrorTask = new ErrorTask
                     {
                         ErrorCategory = l_isWarning ? TaskErrorCategory.Warning : TaskErrorCategory.Error,
                         Priority = l_isWarning ? TaskPriority.Normal : TaskPriority.High,
@@ -61,8 +54,8 @@ namespace ZigVS
                         Line = Math.Max(0, l_ZigDiagnostic.Line - 1),
                         Column = Math.Max(0, l_ZigDiagnostic.Column - 1)
                     };
-                    l_BuildErrorTask.Navigate += OnNavigate;
-                    l_ErrorListProvider.Tasks.Add(l_BuildErrorTask);
+                    l_ErrorTask.Navigate += OnNavigate;
+                    l_ErrorListProvider.Tasks.Add(l_ErrorTask);
                 }
             }
             finally
@@ -74,20 +67,46 @@ namespace ZigVS
         static void OnNavigate(object i_sender, EventArgs i_EventArgs)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            if (i_sender is TaskListItem l_TaskListItem && !string.IsNullOrEmpty(l_TaskListItem.Document))
+            if (!(i_sender is TaskListItem l_TaskListItem) || string.IsNullOrEmpty(l_TaskListItem.Document))
             {
-                GetErrorListProvider().Navigate(l_TaskListItem, VSConstants.LOGVIEWID_Code);
-            }
-        }
-
-        sealed class BuildErrorTask : ErrorTask
-        {
-            public BuildErrorTask(string i_buildFilePath)
-            {
-                BuildFilePath = i_buildFilePath;
+                return;
             }
 
-            public string BuildFilePath { get; }
+            if (!(ServiceProvider.GlobalProvider.GetService(typeof(SVsUIShellOpenDocument)) is IVsUIShellOpenDocument l_IVsUIShellOpenDocument))
+            {
+                return;
+            }
+
+            Guid l_logicalViewGuid = VSConstants.LOGVIEWID_Code;
+            if (ErrorHandler.Failed(l_IVsUIShellOpenDocument.OpenDocumentViaProject(
+                    l_TaskListItem.Document, ref l_logicalViewGuid, out _, out _, out _, out IVsWindowFrame l_IVsWindowFrame)) ||
+                l_IVsWindowFrame == null)
+            {
+                return;
+            }
+
+            if (ErrorHandler.Failed(l_IVsWindowFrame.GetProperty((int)__VSFPROPID.VSFPROPID_DocData, out object l_docData)))
+            {
+                return;
+            }
+
+            IVsTextBuffer? l_IVsTextBuffer = l_docData as IVsTextBuffer;
+            if (l_IVsTextBuffer == null &&
+                l_docData is IVsTextBufferProvider l_IVsTextBufferProvider &&
+                ErrorHandler.Succeeded(l_IVsTextBufferProvider.GetTextBuffer(out IVsTextLines l_IVsTextLines)))
+            {
+                l_IVsTextBuffer = l_IVsTextLines;
+            }
+
+            if (l_IVsTextBuffer == null ||
+                !(ServiceProvider.GlobalProvider.GetService(typeof(SVsTextManager)) is IVsTextManager l_IVsTextManager))
+            {
+                return;
+            }
+
+            l_IVsTextManager.NavigateToLineAndColumn(
+                l_IVsTextBuffer, ref l_logicalViewGuid,
+                l_TaskListItem.Line, l_TaskListItem.Column, l_TaskListItem.Line, l_TaskListItem.Column);
         }
     }
 }

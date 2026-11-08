@@ -36,23 +36,88 @@ Implemented for Build, Rebuild and Clean (Build verified in VS):
 - `BuildAction.ExecuteAsync` runs `FolderModeBuildRunner` (VS-free, tested) with the zig command
   (Build) or the PowerShell command (Clean, Rebuild): output line by line to the *Build* pane,
   progress 10 % → creeping to 90 % → 100 % plus the build animation in the status bar, cancellation
-  via the token, result as `BuildProjectIncrementalResult`.
+  via the token, result as `BuildProjectIncrementalResult`. Only start and end of the bar are real,
+  the creep in between is time-based (see *Real build progress and the active step* below).
 
 Errors and warnings of the build (`ZigDiagnosticParser`: `file:line:column: error|warning: message`
 and `error: message` without a location; notes, `the following build command failed with exit code
-N:` and `N compilation errors` skipped; duplicates removed) go to the *Error List* through
-`BuildErrorList`, an `ErrorListProvider` with `ErrorTask`s in `TaskCategory.BuildCompile` (pattern of
-MPF's `IdeBuildLogger.cs`): the entries of a `build.zig` are cleared when Build/Rebuild/Clean
-starts and replaced at the end; line and column are 0-based there. `IBuildMessageService` is not
-used: it has no way to remove entries (they piled up with every build), and its native side crashed
-with an `AccessViolationException` for messages with empty fields. ZLS diagnostics are handled by
-VS's LSP client (`publishDiagnostics` replaces the list per file), not by ZigVS.
+N:`, `N compilation errors` and `process exited with error code N` skipped; duplicates removed) go
+to the *Error List* through `BuildErrorList`, an `ErrorListProvider` with `ErrorTask`s in
+`TaskCategory.BuildCompile` (pattern of MPF's `IdeBuildLogger.cs`): like C#/C++, every
+Build/Rebuild/Clean clears all ZigVS build entries when it starts and adds its own at the end; line
+and column are 0-based there. `IBuildMessageService` is not used: it has no way to remove entries
+(they piled up with every build), and its native side crashed with an `AccessViolationException` for
+messages with empty fields. ZLS diagnostics are handled by VS's LSP client (`publishDiagnostics`
+replaces the list per file), not by ZigVS.
+
+Relative error paths from sub-builds (a "solution" `build.zig` that runs `zig build` in another
+folder via a Run step with `setCwd`): the child zig prints `src\main.zig:65:18: error: …` relative to
+its own folder, then its own `failed command: zig build-exe …` (no `cd`), and only after that the
+parent prints `failed command: cd <folder> && zig build …` (`Step.allocPrintCmd` writes
+`cd {path} && ` unquoted; `Run.zig` passes the Run step's cwd). `ZigDiagnosticPaths` therefore
+resolves each relative path after the build against all `cd` folders of the output (relative ones
+against the working directory), then the working directory; the first folder where the file exists
+wins, otherwise the working directory is used.
 
 Check in VS: *Clean* and *Rebuild* run once each, with progress, output and cancellation like Build.
-Verified in VS: build errors appear with *Build Only* and are replaced on each build. Still to
-check: double-click opens the file at the error line (`TaskProvider.Navigate` puts the cursor at the
-start of the line, not at the column), Clean removes the entries.
-Open: optionally real progress from `ZIG_PROGRESS`.
+Verified in VS: build errors appear with *Build Only*, every build clears all entries (also those
+of other `build.zig` files), double-click jumps to the error, also into a sub-build folder from a
+solution `build.zig`. The jump uses `IVsTextManager.NavigateToLineAndColumn` (as MPF's
+`IdeBuildLogger.NavigateTo`) with the 0-based line and column of the entry; `TaskProvider.Navigate`
+landed one line too high. Still to check: Clean removes the entries.
+
+### Real build progress and the active step
+
+Found while testing in VS: building a "solution" `build.zig` with several sub-builds shows nothing
+between the start line and the end line, so it is not visible what is being built. And the progress
+bar is not real: `FolderModeBuildRunner` reports 10 % when zig starts, then `AdvanceProgressAsync`
+adds 1/10 of the rest towards 90 % every 500 ms, purely by time, and 100 % when zig exits with 0.
+A 2-second and a 5-minute build move the same way.
+
+Why zig shows nothing in VS (`lib/std/Progress.zig`, `start`): without `ZIG_PROGRESS`, zig draws its
+"[n/m] step" tree only if stderr is a terminal (`enableAnsiEscapeCodes`, on Windows the fallback asks
+the console for its code page with the stderr handle, which fails for a pipe). VS redirects stderr,
+so `terminal_mode` stays `.off` and no progress is drawn. Errors, notes, the failed step tree and
+`failed command:` are normal stderr output and do reach VS. The console drawing is redrawn in place
+with cursor movements and cleared at the end, so capturing it (e.g. via ConPTY) would not give a
+usable log either.
+
+What zig offers instead, verified in zig 0.16's lib:
+
+- `ZIG_PROGRESS=<handle>`: on Windows `Io/Threaded.zig` (`scanEnviron`) parses the value as a
+  decimal handle (`u31`) and opens it with `.nonblocking = true`; `Progress.start` then sends the
+  tree there (`ipcThreadRun`) instead of drawing. This check comes before `disable_printing`
+  (`build_runner.zig` sets that for `--color off`), so it is not affected by it.
+- zig itself creates this pipe for its children (`Threaded.zig`, Windows spawn,
+  `windowsCreatePipe`): a named pipe, server end not inheritable, client end inheritable, both
+  `IO = .ASYNCHRONOUS`, inbound, quota `std.Progress.max_packet_len * 2`. ZigVS should create the
+  same kind (overlapped named pipe, inheritable client handle).
+- Message format (`writeIpc`), little endian, one full snapshot per message: `u8` node count `n`,
+  then `n` × `Node.Storage` (`extern struct`: `completed_count: u32`, `estimated_total_count: u32`
+  with 0 = unknown, `name: [120]u8` aligned to `usize`), then `n` × `Node.Parent` (`enum(u8)`, 255 =
+  root, 254 = unused, otherwise the index of the parent). First message after `initial_delay_ns`
+  (200 ms default), then every `refresh_rate_ns` (80 ms default).
+- Sub-builds are part of the tree: `Step/Run.zig` passes its progress node to the child process
+  (`spawn_options.progress_node`) unless stdio is inherited or `disable_zig_progress` is set. That is
+  how zig's own build runner shows the steps of `zig build-exe` and of sub-builds on the console.
+
+Plan:
+
+1. VS-free reader: create the pipe, set `ZIG_PROGRESS` in `ProcessRunRequest.Environment`, decode the
+   snapshots into a tree (name, completed, estimated total, parent). Unit tests with recorded
+   snapshots, integration test against real zig with a sub-build (`BuildZig.SubBuild`).
+2. `FolderModeBuildRunner`: real percentage from the root's `completed_count` /
+   `estimated_total_count` while it is known; the time-based creep stays as fallback when no
+   snapshot arrives (other zig version, pipe not accepted).
+3. Status bar text with the active step, e.g. `Building: compile exe app Debug [3/7]`.
+4. Optional: one line in the *Build* pane when a new step starts, so it is visible which sub-project
+   is building (to decide: Output lines or status bar only).
+5. Prototype for Build first; then Rebuild and Clean, which start zig through PowerShell.
+
+Risks to check with the prototype: zig opens the handle as non-blocking and creates it as an
+asynchronous pipe itself, so whether it accepts a pipe created by .NET only shows when running it;
+handle and environment variable have to pass through PowerShell for Rebuild/Clean; the format can
+change between zig releases (same upkeep as the capturer below).
 
 ### Keep the capturer in step with zig releases (recurring)
 

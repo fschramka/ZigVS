@@ -3,6 +3,7 @@ namespace ZigVS.CoreCompatibility.Build
     using System;
     using System.Collections.Generic;
     using System.Globalization;
+    using System.IO;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -44,6 +45,7 @@ namespace ZigVS.CoreCompatibility.Build
             m_Output.WriteLine($"------ {operation} started: {request.BuildFilePath}, Configuration: {request.Configuration} ------");
             var result = new FolderModeBuildResult();
             var diagnostics = new List<ZigDiagnostic>();
+            var commandDirectories = new List<string>();
 
             using (var stopProgress = new CancellationTokenSource())
             {
@@ -59,6 +61,15 @@ namespace ZigVS.CoreCompatibility.Build
                         OutputLine = line =>
                         {
                             m_Output.WriteLine(line);
+                            string? commandDirectory = ZigDiagnosticParser.ParseCommandDirectory(line);
+                            if (commandDirectory != null)
+                            {
+                                lock (diagnostics)
+                                {
+                                    commandDirectories.Add(commandDirectory);
+                                }
+                            }
+
                             ZigDiagnostic? diagnostic = ZigDiagnosticParser.Parse(line, request.WorkingDirectory);
                             if (diagnostic != null)
                             {
@@ -101,7 +112,7 @@ namespace ZigVS.CoreCompatibility.Build
 
             lock (diagnostics)
             {
-                result.Diagnostics = diagnostics
+                result.Diagnostics = ZigDiagnosticPaths.Resolve(diagnostics, request.WorkingDirectory, commandDirectories, File.Exists)
                     .GroupBy(d => (d.Severity, d.File, d.Line, d.Column, d.Message))
                     .Select(g => g.First())
                     .ToArray();

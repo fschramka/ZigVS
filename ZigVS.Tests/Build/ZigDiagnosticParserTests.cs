@@ -34,7 +34,35 @@ namespace ZigVS.Tests.Build
             ZigDiagnostic diagnostic = Parse(@"src\main.zig:2:5: error: expected ';' after statement");
 
             Assert.AreEqual(@"C:\Dev\Game\src\main.zig", diagnostic.File);
+            Assert.AreEqual(@"src\main.zig", diagnostic.RelativeFile);
             Assert.AreEqual(2, diagnostic.Line);
+        }
+
+        [TestMethod]
+        public void ErrorWithAbsolutePath_HasNoRelativeFile()
+        {
+            ZigDiagnostic diagnostic = Parse(@"D:\Repos\okeanos\app\src\main.zig:12:5: error: x");
+
+            Assert.AreEqual("", diagnostic.RelativeFile);
+        }
+
+        [DataTestMethod]
+        [DataRow(@"failed command: cd D:\Repos\okeanos\app && ""C:\zig\zig.exe"" build install -Doptimize=Debug", @"D:\Repos\okeanos\app")]
+        [DataRow(@"failed command: cd app && ""C:\zig\zig.exe"" build", "app")]
+        [DataRow(@"failed command: cd D:\My Repos\app && zig build", @"D:\My Repos\app")]
+        public void FailedCommandWithDirectory_ReturnsTheDirectory(string line, string directory)
+        {
+            Assert.AreEqual(directory, ZigDiagnosticParser.ParseCommandDirectory(line));
+        }
+
+        [DataTestMethod]
+        [DataRow(@"failed command: ""C:\zig\zig.exe"" build-exe -ODebug ""-Mroot=D:\Repos\okeanos\app\src\main.zig""")]
+        [DataRow(@"src\main.zig:65:18: error: expected ';' after statement")]
+        [DataRow("cd app && zig build")]
+        [DataRow("")]
+        public void OtherLines_HaveNoCommandDirectory(string line)
+        {
+            Assert.IsNull(ZigDiagnosticParser.ParseCommandDirectory(line));
         }
 
         [TestMethod]
@@ -77,6 +105,8 @@ namespace ZigVS.Tests.Build
         [DataRow("error: the following build command failed with exit code 255:")]
         [DataRow("error: 1 compilation errors")]
         [DataRow("error: 12 compilation errors")]
+        [DataRow("error: process exited with error code 1")]
+        [DataRow("error: process exited with error code 3")]
         public void OtherLines_AreNotDiagnostics(string line)
         {
             Assert.IsNull(ZigDiagnosticParser.Parse(line, ProjectDirectory));

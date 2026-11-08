@@ -124,6 +124,7 @@
     <Compile Include="CoreCompatibility\Build\OutputNameCapturer.cs" />
     <Compile Include="CoreCompatibility\Build\OutputNameCapturerCode.cs" />
     <Compile Include="CoreCompatibility\Build\ZigDiagnosticParser.cs" />
+    <Compile Include="CoreCompatibility\Build\ZigDiagnosticPaths.cs" />
     <Compile Include="CoreCompatibility\Processes\CommandLine.cs" />
     <Compile Include="CoreCompatibility\Processes\ProcessRunner.cs" />
     <Compile Include="CoreCompatibility\Testing\ZigTestSkeletonGenerator.cs" />

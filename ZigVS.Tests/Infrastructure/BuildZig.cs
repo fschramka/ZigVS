@@ -21,6 +21,19 @@ namespace ZigVS.Tests.Infrastructure
 
             """;
 
+        internal static string SubBuild(string folder) => $$"""
+            const std = @import("std");
+
+            pub fn build(b: *std.Build) void {
+                _ = b.standardTargetOptions(.{});
+                _ = b.standardOptimizeOption(.{});
+                const sub_build = b.addSystemCommand(&.{ b.graph.zig_exe, "build" });
+                sub_build.setCwd(b.path("{{folder}}"));
+                b.getInstallStep().dependOn(&sub_build.step);
+            }
+
+            """;
+
         internal static string ZigInitTemplate(string name) => $$"""
             const std = @import("std");
 

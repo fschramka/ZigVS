@@ -135,6 +135,7 @@ namespace ZigVS.CoreCompatibility
     {
         public ZigDiagnosticSeverity Severity { get; set; }
         public string File { get; set; } = string.Empty;
+        public string RelativeFile { get; set; } = string.Empty;
         public int Line { get; set; }
         public int Column { get; set; }
         public string Message { get; set; } = string.Empty;

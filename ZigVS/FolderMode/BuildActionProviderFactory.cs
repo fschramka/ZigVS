@@ -104,7 +104,7 @@ namespace ZigVS
                 var l_StatusBarBuildProgress = new StatusBarBuildProgress(
                     m_BuildCommand.ProgressVerb + " " + m_ZigBuildContext.BuildFilePath + " (" + m_ZigBuildContext.BuildConfiguration + ")");
 
-                await BuildErrorList.ClearAsync(m_ZigBuildContext.BuildFilePath);
+                await BuildErrorList.ClearAsync();
 
                 await TaskScheduler.Default;
                 var l_FolderModeBuildRunner = new FolderModeBuildRunner(new ProcessRunner(), l_BuildOutputPane, l_StatusBarBuildProgress);
@@ -117,7 +117,7 @@ namespace ZigVS
                     Configuration = m_ZigBuildContext.BuildConfiguration
                 }, i_CancellationToken);
                 await l_BuildOutputPane.FlushAsync();
-                await BuildErrorList.ReplaceAsync(m_ZigBuildContext.BuildFilePath, l_FolderModeBuildResult.Diagnostics);
+                await BuildErrorList.AddAsync(l_FolderModeBuildResult.Diagnostics);
 
                 return new BuildProjectIncrementalResult(
                     l_FolderModeBuildResult.Success,

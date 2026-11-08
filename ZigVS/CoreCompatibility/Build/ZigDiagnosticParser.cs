@@ -15,7 +15,11 @@ namespace ZigVS.CoreCompatibility.Build
             RegexOptions.Compiled);
 
         static readonly Regex s_BuildSummaryRegex = new Regex(
-            @"^(the following build command failed with exit code \d+:|\d+ compilation errors?)$",
+            @"^(the following build command failed with exit code \d+:|\d+ compilation errors?|process exited with error code \d+)$",
+            RegexOptions.Compiled);
+
+        static readonly Regex s_CommandDirectoryRegex = new Regex(
+            @"^failed command: cd (?<directory>.+?) && ",
             RegexOptions.Compiled);
 
         internal static ZigDiagnostic? Parse(string line, string workingDirectory)
@@ -28,10 +32,12 @@ namespace ZigVS.CoreCompatibility.Build
             Match located = s_LocatedRegex.Match(line);
             if (located.Success)
             {
+                string file = located.Groups["file"].Value;
                 return new ZigDiagnostic
                 {
                     Severity = Severity(located.Groups["kind"].Value),
-                    File = FullPath(located.Groups["file"].Value, workingDirectory),
+                    File = FullPath(file, workingDirectory),
+                    RelativeFile = IsRooted(file) ? string.Empty : file,
                     Line = int.Parse(located.Groups["line"].Value),
                     Column = int.Parse(located.Groups["column"].Value),
                     Message = located.Groups["message"].Value
@@ -51,10 +57,28 @@ namespace ZigVS.CoreCompatibility.Build
             return null;
         }
 
+        internal static string? ParseCommandDirectory(string line)
+        {
+            Match match = s_CommandDirectoryRegex.Match(line ?? string.Empty);
+            return match.Success ? match.Groups["directory"].Value : null;
+        }
+
         static ZigDiagnosticSeverity Severity(string kind) =>
             kind == "warning" ? ZigDiagnosticSeverity.Warning : ZigDiagnosticSeverity.Error;
 
-        static string FullPath(string file, string workingDirectory)
+        static bool IsRooted(string file)
+        {
+            try
+            {
+                return Path.IsPathRooted(file);
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+
+        internal static string FullPath(string file, string workingDirectory)
         {
             try
             {

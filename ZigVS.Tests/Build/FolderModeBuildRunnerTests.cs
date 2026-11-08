@@ -200,6 +200,44 @@ namespace ZigVS.Tests.Build
         }
 
         [TestMethod]
+        public async Task ErrorFromSubBuild_FileIsInTheSubBuildFolderAsync()
+        {
+            using (TestProject solution = TestProject.Create("solution"))
+            {
+                string appMain = solution.WriteFile("app/src/main.zig", TestProject.MainZig);
+                string appDirectory = Path.Combine(solution.Directory, "app");
+                var runner = new FolderModeBuildRunner(
+                    new FakeProcessRunner(request =>
+                    {
+                        request.OutputLine?.Invoke("install");
+                        request.OutputLine?.Invoke("+- install app");
+                        request.OutputLine?.Invoke("   +- compile exe app Debug x86_64-windows-msvc 1 errors");
+                        request.OutputLine?.Invoke(@"src\main.zig:65:18: error: expected ';' after statement");
+                        request.OutputLine?.Invoke("    try app.run()");
+                        request.OutputLine?.Invoke("                 ^");
+                        request.OutputLine?.Invoke("error: 1 compilation errors");
+                        request.OutputLine?.Invoke($@"failed command: ""C:\zig\zig.exe"" build-exe -ODebug ""-Mroot={appMain}""");
+                        request.OutputLine?.Invoke("");
+                        request.OutputLine?.Invoke("error: process exited with error code 1");
+                        request.OutputLine?.Invoke($@"failed command: cd {appDirectory} && ""C:\zig\zig.exe"" build install -Doptimize=Debug");
+                        return Exit(1);
+                    }),
+                    new RecordingOutput(),
+                    new RecordingBuildProgress());
+                FolderModeBuildRequest request = Request();
+                request.WorkingDirectory = solution.Directory;
+                request.BuildFilePath = solution.BuildFilePath;
+
+                FolderModeBuildResult result = await RunAsync(runner, request, CancellationToken.None);
+
+                Assert.AreEqual(1, result.Diagnostics.Count, string.Join(" | ", result.Diagnostics.Select(d => d.Message)));
+                Assert.AreEqual(appMain, result.Diagnostics[0].File);
+                Assert.AreEqual(65, result.Diagnostics[0].Line);
+                Assert.AreEqual(18, result.Diagnostics[0].Column);
+            }
+        }
+
+        [TestMethod]
         [TestCategory("Integration")]
         public async Task RealZigBuildWithCompileError_ErrorIsADiagnosticWithFileAndLineAsync()
         {
@@ -230,6 +268,42 @@ namespace ZigVS.Tests.Build
                 Assert.IsNotNull(diagnostic, "No diagnostic for the compile error. Output:" + Environment.NewLine + output.Text);
                 Assert.AreEqual(ZigDiagnosticSeverity.Error, diagnostic!.Severity);
                 TestAssert.SamePath(mainZig, diagnostic.File);
+                Assert.AreEqual(2, diagnostic.Line);
+                Assert.AreEqual(5, diagnostic.Column);
+            }
+        }
+
+        [TestMethod]
+        [TestCategory("Integration")]
+        public async Task RealZigSubBuildWithCompileError_ErrorFileIsInTheSubBuildFolderAsync()
+        {
+            using (TestProject solution = TestProject.Create("solution"))
+            {
+                solution.WriteBuildZig(BuildZig.SubBuild("app"));
+                solution.WriteFile("app/build.zig", BuildZig.SingleExe("app"));
+                string appMain = solution.WriteFile("app/src/main.zig", "pub fn main() void {\n    zigvs_undeclared_identifier();\n}\n");
+                var output = new RecordingOutput();
+                var runner = new FolderModeBuildRunner(new ProcessRunner(), output, new RecordingBuildProgress());
+
+                FolderModeBuildResult result = await TestAssert.CompletesWithinAsync(TimeSpan.FromMinutes(4), () => runner.RunAsync(new FolderModeBuildRequest
+                {
+                    Command = new ProcessCommand
+                    {
+                        FileName = Zig.ExePath,
+                        Arguments = FolderModeBuildArguments.Create(
+                            TestProject.Debug,
+                            solution.IntermediateDirectory(TestProject.Debug),
+                            solution.OutputDirectory(TestProject.Debug))
+                    },
+                    WorkingDirectory = solution.Directory,
+                    BuildFilePath = solution.BuildFilePath,
+                    Configuration = TestProject.Debug
+                }, CancellationToken.None), "zig build");
+
+                Assert.IsFalse(result.Success);
+                ZigDiagnostic? diagnostic = result.Diagnostics.FirstOrDefault(d => d.Message.Contains("zigvs_undeclared_identifier"));
+                Assert.IsNotNull(diagnostic, "No diagnostic for the compile error. Output:" + Environment.NewLine + output.Text);
+                TestAssert.SamePath(appMain, diagnostic!.File, output.Text);
                 Assert.AreEqual(2, diagnostic.Line);
                 Assert.AreEqual(5, diagnostic.Column);
             }
