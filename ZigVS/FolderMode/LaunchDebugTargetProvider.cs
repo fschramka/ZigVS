@@ -117,7 +117,7 @@ namespace ZigVS
             return "";
         }
 
-        private static async Task<string> LaunchDebuggerAsync(
+        private static async Task LaunchDebuggerAsync(
             IWorkspace i_IWorkspace,
             IServiceProvider i_IServiceProvider,
             DebugLaunchActionContext i_DebugLaunchActionContext)
@@ -127,15 +127,19 @@ namespace ZigVS
                 var l_ProjectConfigurationService = i_IWorkspace.GetService<IProjectConfigurationService>();
                 if (l_ProjectConfigurationService != null)
                 {
-#pragma warning disable CS8600, 8602
-                    string l_absoluteTargetPath = (string)i_DebugLaunchActionContext.LaunchConfiguration["target"];
+                    var l_absoluteTargetPath = i_DebugLaunchActionContext.LaunchConfiguration["target"]?.ToString();
+                    if (l_absoluteTargetPath is null)
+                    {
+                        Common.OutputWindowPane.OutputString("Could not get ZigVS launch config." + Environment.NewLine);
+                        return;
+                    }
+                    
                     string l_locationPath = Path.GetDirectoryName(l_absoluteTargetPath);
                     string l_workspacePath = i_IWorkspace.Location;
 
                     string l_relativeTargetPath = l_absoluteTargetPath.Substring(l_workspacePath.Length + 1);
                     var l_Configuration = l_ProjectConfigurationService.GetActiveProjectBuildConfiguration(
                         new ProjectTargetFileContext(l_relativeTargetPath/*Build.c_buildFileName*/));
-#pragma warning restore cs8602
 
                     string l_intPath = Build.GetIntermediatePath(l_locationPath, l_Configuration);
                     string l_outPath = Build.GetOutputPath(l_locationPath, l_Configuration);
@@ -144,7 +148,7 @@ namespace ZigVS
                     if (l_GeneralOptions == null)
                     {
                         Common.OutputWindowPane.OutputString("Could not load ZigVS general options." + Environment.NewLine);
-                        return "";
+                        return;
                     }
 
                     ToolchainProbeResult l_ZigProbe = CoreServices.ToolchainProbe.Probe(new ToolchainProbeRequest
@@ -159,14 +163,14 @@ namespace ZigVS
                     {
                         Common.OutputWindowPane.OutputString("Could not resolve zig.exe for debug launch." + Environment.NewLine);
                         Common.OutputWindowPane.OutputString(l_ZigProbe.PathMessage + Environment.NewLine);
-                        return "";
+                        return;
                     }
 
                     var l_FolderModeOptions = await FolderModeOptions.GetLiveInstanceAsync();
                     if (l_FolderModeOptions == null)
                     {
                         Common.OutputWindowPane.OutputString("Could not load ZigVS folder mode options." + Environment.NewLine);
-                        return "";
+                        return;
                     }
 
                     BuildArtifactResolutionResult l_ArtifactResolution = await CoreServices.BuildArtifactResolver.ResolveAsync(new BuildArtifactResolutionRequest
@@ -191,7 +195,7 @@ namespace ZigVS
                         {
                             Common.OutputWindowPane.OutputString("Attempted: " + l_AttemptedPath + Environment.NewLine);
                         }
-                        return "";
+                        return;
                     }
 
                     string l_optionString = "";
@@ -236,8 +240,10 @@ namespace ZigVS
                     VsShellUtilities.LaunchDebugger(i_IServiceProvider, l_VsDebugTargetInfo);
                 }
             }
-            catch { }
-            return "";
+            catch(Exception e)
+            {
+                Common.OutputWindowPane.OutputString($"Could not launch debugger. Exception {e.Message}" + Environment.NewLine);
+            }
         }
 
         public bool SupportsContext_back(IWorkspace i_IWorkspace, string i_targetFilePathString)
@@ -269,16 +275,20 @@ namespace ZigVS
         public bool SupportsContext(IWorkspace i_IWorkspace, string i_targetFilePathString)
         {
             bool r_resultBool = false;
+            if (string.IsNullOrEmpty(i_targetFilePathString) || !File.Exists(i_targetFilePathString))
+            {
+                return false;
+            }
+
             var l_IIndexWorkspaceService = i_IWorkspace.GetIndexWorkspaceService();
             if (l_IIndexWorkspaceService != null)
             {
-                var l_dataValuesTask =
-                    l_IIndexWorkspaceService.GetFileDataValuesAsync<PropertySettings>(i_targetFilePathString, DebugLaunchActionContext.ContextTypeGuid);
-                var l_FileDataResultEnumerator = i_IWorkspace.JTF.Run(() =>
-                { return l_IIndexWorkspaceService.GetFileDataValuesAsync<PropertySettings>(i_targetFilePathString, DebugLaunchActionContext.ContextTypeGuid); });
-                foreach (var l_FileDataResult in l_FileDataResultEnumerator)
+                try
                 {
-                    try
+                    var l_FileDataResultEnumerator = i_IWorkspace.JTF.Run(() =>
+                        l_IIndexWorkspaceService.GetFileDataValuesAsync<PropertySettings>(i_targetFilePathString, DebugLaunchActionContext.ContextTypeGuid));
+
+                    foreach (var l_FileDataResult in l_FileDataResultEnumerator)
                     {
                         var l_PropertySettings = l_FileDataResult.Value as PropertySettings;
                         if (l_PropertySettings != null)
@@ -287,9 +297,10 @@ namespace ZigVS
                             r_resultBool = l_value == Parameter.c_languageName;
                         }
                     }
-                    catch
-                    {
-                    }
+                }
+                catch
+                {
+                    return false;
                 }
             }
             return r_resultBool;

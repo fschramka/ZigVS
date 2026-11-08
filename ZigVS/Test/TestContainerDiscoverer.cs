@@ -1,4 +1,4 @@
-﻿/********************************************************************************************
+/********************************************************************************************
 Copyright(c) 2023 LuckyStar Studio LLC
 All rights reserved.
 
@@ -47,15 +47,11 @@ a particular purpose and non-infringement.
 
 namespace ZigVS.Test
 {
-#nullable disable
-#pragma warning disable CS0414,CS0067,CS1998
-
     using Microsoft.VisualStudio;
     using Microsoft.VisualStudio.ComponentModelHost;
     using Microsoft.VisualStudio.Shell;
     using Microsoft.VisualStudio.Shell.Interop;
     using Microsoft.VisualStudio.TestWindow.Extensibility;
-    using Microsoft.VisualStudio.Workspace;
     using Microsoft.VisualStudio.Workspace.VSIntegration.Contracts;
     using System;
     using System.Collections.Concurrent;
@@ -74,21 +70,16 @@ namespace ZigVS.Test
     [PartCreationPolicy(CreationPolicy.Shared)]
     public class TestContainerDiscoverer : ITestContainerDiscoverer, IVsSolutionEvents
     {
-        static TestContainerDiscoverer m_instance = null;
-
-        ILogger m_Logger;
-        IServiceProvider m_IServiceProvider = null;
+        readonly ILogger m_Logger;
+        readonly IServiceProvider m_IServiceProvider;
 
         // Project Mode
-        IVsSolution m_IVsSolution = null;
-        private uint cookie1 = VSConstants.VSCOOKIE_NIL;
-        static ConcurrentDictionary<string, TestContainer> m_projectModeTestContainersDictionary = null;
+        IVsSolution? m_IVsSolution = null;
+        static ConcurrentDictionary<string, TestContainer>? m_projectModeTestContainersDictionary = null;
 
         // Folder Mode
-        IVsFolderWorkspaceService m_IVsFolderWorkspaceService = null;
-        IWorkspace m_IWorkspace = null;
-        public event EventHandler TestContainersUpdated;
-        static ConcurrentDictionary<string, string> m_folderModeSourceFileDictionary = null;
+        public event EventHandler? TestContainersUpdated;
+        static ConcurrentDictionary<string, string>? m_folderModeSourceFileDictionary = null;
 
 
         [ImportingConstructor]
@@ -96,13 +87,8 @@ namespace ZigVS.Test
             [Import(typeof(SVsServiceProvider))] IServiceProvider i_IServiceProvider,
             ILogger i_ILogger)
         {
-            m_instance = this;
-
             m_Logger = i_ILogger;
-            if (m_Logger != null)
-            {
-                m_Logger.Log(MessageLevel.Error, "TestContainerDiscoverer() is called.");
-            }
+            m_Logger.Log(MessageLevel.Error, "TestContainerDiscoverer() is called.");
 
             m_IServiceProvider = i_IServiceProvider;
 
@@ -116,17 +102,17 @@ namespace ZigVS.Test
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
             // Project Mode event catch
-            m_IVsSolution = (IVsSolution)m_IServiceProvider.GetService(typeof(SVsSolution));
+            m_IVsSolution = m_IServiceProvider.GetService(typeof(SVsSolution)) as IVsSolution;
             if (m_IVsSolution != null)
             {
-                m_IVsSolution.AdviseSolutionEvents(this, out this.cookie1);
+                m_IVsSolution.AdviseSolutionEvents(this, out _);
             }
 
             // Holder Mode event catch
-            m_IVsFolderWorkspaceService = Utilities.GetRequiredService<SComponentModel, IComponentModel>().GetService<IVsFolderWorkspaceService>();
-            if (m_IVsFolderWorkspaceService != null)
+            var l_IVsFolderWorkspaceService = Utilities.GetRequiredService<SComponentModel, IComponentModel>().GetService<IVsFolderWorkspaceService>();
+            if (l_IVsFolderWorkspaceService != null)
             {
-                m_IVsFolderWorkspaceService.OnActiveWorkspaceChanged += OnActiveWorkspaceChangedAsync;
+                l_IVsFolderWorkspaceService.OnActiveWorkspaceChanged += OnActiveWorkspaceChangedAsync;
             }
         }
 
@@ -153,38 +139,34 @@ namespace ZigVS.Test
                     // Project Mode source code enumeration
                     r_sourceDictionary = m_projectModeTestContainersDictionary;
                 }
-                else
+                else if (m_IVsSolution != null)
                 {
                     // Project Mode source code enumeration
-                    var l_IVsHierarchyEnum = SolusionItems.GetProjects(m_IVsSolution);
-                    if (l_IVsHierarchyEnum.Count<IVsHierarchy>() != 0)
+                    foreach (var l_IVsHierarchy in SolusionItems.GetProjects(m_IVsSolution).OfType<IVsHierarchy>())
                     {
-                        foreach (var l_IVsHierarchy in l_IVsHierarchyEnum)
+                        var l_stringIEnumerable = SolusionItems.GetProjectItems(l_IVsHierarchy);
+                        foreach (var l_string in l_stringIEnumerable)
                         {
-                            var l_stringIEnumerable = SolusionItems.GetProjectItems(l_IVsHierarchy);
-                            foreach (var l_string in l_stringIEnumerable)
+                            var l_fileNameString = Path.GetFileName(l_string);
+                            if (!string.IsNullOrEmpty(l_fileNameString))
                             {
-                                var l_fileNameString = Path.GetFileName(l_string);
-                                if (!string.IsNullOrEmpty(l_fileNameString))
+                                var l_fileExtensionString = Path.GetExtension(l_fileNameString);
+                                if (l_fileExtensionString.ToLower() == Parameter.c_fileExtension.ToLower())
                                 {
-                                    var l_fileExtensionString = Path.GetExtension(l_fileNameString);
-                                    if (l_fileExtensionString.ToLower() == Parameter.c_fileExtension.ToLower())
+                                    if (m_projectModeTestContainersDictionary == null)
                                     {
-                                        if (m_projectModeTestContainersDictionary == null)
-                                        {
-                                            m_projectModeTestContainersDictionary = new ConcurrentDictionary<string, TestContainer>();
-                                        }
-
-                                        var l_TestContainer = new TestContainer(this, l_string);
-                                        m_projectModeTestContainersDictionary.TryAdd(l_string, l_TestContainer);
+                                        m_projectModeTestContainersDictionary = new ConcurrentDictionary<string, TestContainer>();
                                     }
+
+                                    var l_TestContainer = new TestContainer(this, l_string);
+                                    m_projectModeTestContainersDictionary.TryAdd(l_string, l_TestContainer);
                                 }
                             }
                         }
-                        if (m_projectModeTestContainersDictionary != null)
-                        {
-                            r_sourceDictionary = m_projectModeTestContainersDictionary;
-                        }
+                    }
+                    if (m_projectModeTestContainersDictionary != null)
+                    {
+                        r_sourceDictionary = m_projectModeTestContainersDictionary;
                     }
                 }
 
@@ -210,9 +192,27 @@ namespace ZigVS.Test
         }
 
         // Open Folder Event
-        private async Task OnActiveWorkspaceChangedAsync(object i_senderObject, EventArgs i_EventArgs)
+        private Task OnActiveWorkspaceChangedAsync(object? i_senderObject, EventArgs i_EventArgs)
         {
             m_folderModeSourceFileDictionary = null;
+            RaiseTestContainersUpdated();
+            return Task.CompletedTask;
+        }
+
+        private static void ResetProjectModeContainers()
+        {
+            m_projectModeTestContainersDictionary = null;
+        }
+
+        private void ProjectModeContainersChanged()
+        {
+            ResetProjectModeContainers();
+            RaiseTestContainersUpdated();
+        }
+
+        private void RaiseTestContainersUpdated()
+        {
+            TestContainersUpdated?.Invoke(this, EventArgs.Empty);
         }
 
         static public void AddSource(string i_sourcePathString)
@@ -234,61 +234,61 @@ namespace ZigVS.Test
         // Solution Events
         int IVsSolutionEvents.OnAfterCloseSolution(object pUnkReserved)
         {
-            m_projectModeTestContainersDictionary = null;
+            ProjectModeContainersChanged();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnAfterLoadProject(IVsHierarchy pStubHierarchy, IVsHierarchy pRealHierarchy)
         {
-            m_projectModeTestContainersDictionary = null;
+            ProjectModeContainersChanged();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnAfterOpenProject(IVsHierarchy pHierarchy, int fAdded)
         {
-            m_projectModeTestContainersDictionary = null;
+            ProjectModeContainersChanged();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnAfterOpenSolution(object pUnkReserved, int fNewSolution)
         {
-            m_projectModeTestContainersDictionary = null;
+            ProjectModeContainersChanged();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnBeforeCloseProject(IVsHierarchy pHierarchy, int fRemoved)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnBeforeCloseSolution(object pUnkReserved)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnBeforeUnloadProject(IVsHierarchy pRealHierarchy, IVsHierarchy pStubHierarchy)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnQueryCloseProject(IVsHierarchy pHierarchy, int fRemoving, ref int pfCancel)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnQueryCloseSolution(object pUnkReserved, ref int pfCancel)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
 
         int IVsSolutionEvents.OnQueryUnloadProject(IVsHierarchy pRealHierarchy, ref int pfCancel)
         {
-            m_projectModeTestContainersDictionary = null;
+            ResetProjectModeContainers();
             return VSConstants.S_OK;
         }
     }

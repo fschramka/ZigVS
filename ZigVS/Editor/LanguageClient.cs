@@ -1,4 +1,4 @@
-﻿/********************************************************************************************
+/********************************************************************************************
 Copyright(c) 2023 LuckyStar Studio LLC
 All rights reserved.
 
@@ -48,6 +48,7 @@ a particular purpose and non-infringement.
 namespace ZigVS
 {
 #nullable enable
+
     using ZigVS.CoreCompatibility;
     using Microsoft.Build.Framework.XamlTypes;
     using Microsoft.VisualStudio.LanguageServer.Client;
@@ -59,7 +60,6 @@ namespace ZigVS
     using System.Collections.Generic;
     using System.ComponentModel.Composition;
     using System.Diagnostics;
-    using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
     using LSP = Microsoft.VisualStudio.LanguageServer.Protocol;
@@ -84,6 +84,10 @@ namespace ZigVS
 
         public IEnumerable<string>? FilesToWatch => null;
         public bool ShowNotificationOnInitializeFailed => true;
+
+        public object? MiddleLayer => LanguageClientMiddleLayer.Instance;
+
+        public object? CustomMessageTarget => null;
 
         public LanguageClient()
         {
@@ -170,13 +174,15 @@ namespace ZigVS
             var l_Settings = await ZLS.GetSettingsAsync();
             await NotifyDidChangeConfigurationAsync(l_Settings);
         }
-#pragma warning disable CS8603, VSTHRD114
+
         protected Task NotifyDidChangeConfigurationAsync(object i_Settings)
         {
             var l_methodString = "workspace/didChangeConfiguration";
 
-            var l_DidChangeConfigurationParams = new LSP.DidChangeConfigurationParams();
-            l_DidChangeConfigurationParams.Settings = i_Settings;
+            var l_DidChangeConfigurationParams = new LSP.DidChangeConfigurationParams
+            {
+                Settings = i_Settings
+            };
 
             if (m_JsonRpc != null)
             {
@@ -184,13 +190,13 @@ namespace ZigVS
             }
             return Task.CompletedTask;
         }
-#pragma warning restore CS8603
+
         public Task OnServerInitializedAsync()
         {
             return Task.CompletedTask;
         }
 
-        public Task OnServerInitializeFailedAsync(Exception e)
+        public Task OnServerInitializeFailedAsync(Exception _)
         {
             return Task.CompletedTask;
         }
@@ -212,11 +218,5 @@ namespace ZigVS
         {
             await StopAsync.InvokeAsync(this, EventArgs.Empty);
         }
-
-        // For Custom Message 
-#pragma warning disable CS8603
-        public object MiddleLayer => LanguageClientMiddleLayer.Instance;
-        public object? CustomMessageTarget => null;//throw new NotImplementedException();
-#pragma warning restore CS8603
     }
 }

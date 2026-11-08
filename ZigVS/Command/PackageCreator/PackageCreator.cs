@@ -1,4 +1,4 @@
-﻿/********************************************************************************************
+/********************************************************************************************
 Copyright(c) 2023 LuckyStar Studio LLC
 All rights reserved.
 
@@ -51,13 +51,14 @@ namespace ZigVS
     using System;
     using System.Diagnostics;
     using System.IO;
+    using System.Threading.Tasks;
     using System.Windows;
 
     public class PackageCreator : InstallerBase
     {
         public void Start(string i_directoryString, string i_packageNameString, bool i_openFlagBool)
         {
-            Microsoft.VisualStudio.Shell.ThreadHelper.ThrowIfNotOnUIThread();
+            ThreadHelper.ThrowIfNotOnUIThread();
             if (m_IsRunningBool)
             {
                 Common.OutputWindowPane.OutputString("Creation task is still running" + Environment.NewLine);
@@ -65,7 +66,7 @@ namespace ZigVS
             else
             {
                 SetStatusInstalling();
-                CreatePackage(i_directoryString, i_packageNameString, i_openFlagBool);
+                CreatePackage(i_directoryString, i_packageNameString);
                 /*   m_Thread = new Thread(new ThreadStart(() => CreatePackage(
                         i_directoryString, i_packageNameString, i_openFlagBool)));
                     m_Thread.Start();*/
@@ -78,7 +79,7 @@ namespace ZigVS
             }
         }
 
-        void CreatePackage(string i_directoryString, string i_packageNameString, bool i_openFlagBool)
+        void CreatePackage(string i_directoryString, string i_packageNameString)
         {
             try
             {
@@ -110,18 +111,22 @@ namespace ZigVS
 
                         //if (l_GeneralOptions != null) -- TODO: handle no general options or general options failure situation
 
-                        ProcessStartInfo l_ProcessStartInfo = new ProcessStartInfo();
-                        l_ProcessStartInfo.WorkingDirectory = l_pathString;
-                        l_ProcessStartInfo.FileName = l_GeneralOptions.ToolPathExpanded;
-                        l_ProcessStartInfo.Arguments = "init";
-                        l_ProcessStartInfo.RedirectStandardInput = false;
-                        l_ProcessStartInfo.RedirectStandardOutput = true;
-                        l_ProcessStartInfo.RedirectStandardError = true;
-                        l_ProcessStartInfo.UseShellExecute = false;
-                        l_ProcessStartInfo.CreateNoWindow = true;
+                        ProcessStartInfo l_ProcessStartInfo = new ProcessStartInfo
+                        {
+                            WorkingDirectory = l_pathString,
+                            FileName = l_GeneralOptions.ToolPathExpanded,
+                            Arguments = "init",
+                            RedirectStandardInput = false,
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            UseShellExecute = false,
+                            CreateNoWindow = true
+                        };
 
-                        var l_Process = new System.Diagnostics.Process();
-                        l_Process.StartInfo = l_ProcessStartInfo;
+                        var l_Process = new System.Diagnostics.Process
+                        {
+                            StartInfo = l_ProcessStartInfo
+                        };
                         l_Process.OutputDataReceived += (sender, args) => Common.OutputWindowPane.OutputString(args.Data);
                         l_Process.ErrorDataReceived += (sender, args) => Common.OutputWindowPane.OutputString(args.Data);
                         if (l_Process.Start())
@@ -140,12 +145,10 @@ namespace ZigVS
 
             SetStatusFinished();
 
-#pragma warning disable VSTHRD001
-            Application.Current.Dispatcher.Invoke(() =>
-            {
+            ThreadHelper.JoinableTaskFactory.Run(async delegate {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 PackageCreatorWindowControl.GetInstance()?.Reset();
             });
-#pragma warning restore VSTHRD001
         }
     }
 }

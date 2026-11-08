@@ -1,4 +1,4 @@
-﻿/********************************************************************************************
+/********************************************************************************************
 Copyright(c) 2023 LuckyStar Studio LLC
 All rights reserved.
 
@@ -47,11 +47,7 @@ a particular purpose and non-infringement.
 
 namespace ZigVS
 {
-    using EnvDTE;
     using Microsoft.VisualStudio.LanguageServer.Client;
-    using Microsoft.VisualStudio.Project;
-    using Microsoft.VisualStudio.Shell;
-    using Microsoft.VisualStudio.TextManager.Interop;
     using Newtonsoft.Json.Linq;
     using System;
     using System.Diagnostics;

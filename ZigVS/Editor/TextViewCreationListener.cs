@@ -1,4 +1,4 @@
-﻿/********************************************************************************************
+/********************************************************************************************
 Copyright(c) 2023 LuckyStar Studio LLC
 All rights reserved.
 
@@ -57,7 +57,6 @@ namespace ZigVS
     using System;
     using System.ComponentModel.Composition;
 
-#pragma warning disable CS0649, CS8618
     [Export(typeof(IVsTextViewCreationListener))]
     [Name("token completion handler")]
     [ContentType(Parameter.c_languageName)]
@@ -65,13 +64,13 @@ namespace ZigVS
     internal class TextViewCreationListner : IVsTextViewCreationListener
     {
         [Import]
-        internal IVsEditorAdaptersFactoryService AdapterService;
+        internal IVsEditorAdaptersFactoryService AdapterService = null!;
         [Import]
-        internal ICompletionBroker CompletionBroker { get; set; }
+        internal ICompletionBroker CompletionBroker { get; set; } = null!;
         [Import]
-        internal SVsServiceProvider ServiceProvider { get; set; }
+        internal SVsServiceProvider ServiceProvider { get; set; } = null!;
         [Import]
-        internal ITextStructureNavigatorSelectorService NavigatorService { get; set; }
+        internal ITextStructureNavigatorSelectorService NavigatorService { get; set; } = null!;
 
         public void VsTextViewCreated(IVsTextView textViewAdapter)
         {
@@ -84,5 +83,4 @@ namespace ZigVS
             }
         }
     }
-#pragma warning restore CS0649, CS8618
 }
