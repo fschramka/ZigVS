@@ -54,6 +54,11 @@ namespace ZigVS.Command
         public enum CommandId
         {
             Formatting = 0x0300,
+            PlatformCombo = 0x0700,
+            PlatformComboList = 0x0710,
+            ConfigurationManager = 0x0720,
+            ConfigurationCombo = 0x0730,
+            ConfigurationComboList = 0x0740,
             //            DebuggerDropDownComboId = 0x0500,
             //            DebuggerDropDownComboListCommandId = 0x0600,
 

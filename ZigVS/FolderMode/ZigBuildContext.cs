@@ -1,21 +1,21 @@
 namespace ZigVS
 {
     using Microsoft.VisualStudio.Workspace.Build;
-    using ZigVS.CoreCompatibility;
 
     internal sealed class ZigBuildContext : IBuildConfigurationContext
     {
-        public ZigBuildContext(string i_configuration, ProcessCommand i_Command, string i_workingDirectory, string i_buildFilePath)
+        internal const string c_ConfigurationName = "Zig";
+
+        public ZigBuildContext(string i_workspaceRoot, string i_workingDirectory, string i_buildFilePath)
         {
-            BuildConfiguration = i_configuration;
-            Command = i_Command;
+            WorkspaceRoot = i_workspaceRoot;
             WorkingDirectory = i_workingDirectory;
             BuildFilePath = i_buildFilePath;
         }
 
-        public string BuildConfiguration { get; }
+        public string BuildConfiguration => c_ConfigurationName;
 
-        public ProcessCommand Command { get; }
+        public string WorkspaceRoot { get; }
 
         public string WorkingDirectory { get; }
 

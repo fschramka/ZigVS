@@ -303,10 +303,19 @@ Which executable is started: ZigVS runs the configure phase of `build.zig` (with
 
 A console program writes to its own console window. To get its output in the *Output* window instead, set **Redirect stdout to Output window** to `True`.
 
+## Folder mode: Configurations and platforms
+
+Like C++ and C# projects, folder mode has two separate drop-downs on the Standard toolbar:
+
+* **Zig Configuration**: the optimize mode passed as `-Doptimize` (`Debug`, `ReleaseSafe`, `ReleaseFast`, `ReleaseSmall`).
+* **Zig Platform**: the target passed as `-Dtarget` (e.g. `x86_64-windows`, `aarch64-linux-musl`).
+
+Both end with **Configuration Manager...**, which is also in the [Build] menu as **Zig Configuration Manager...**. It selects the active configuration and platform and chooses which configurations and platforms the folder offers. They are saved per folder in `.vs\ZigVS\Configurations.xml`. A folder without that file starts with the configurations `Debug` and `ReleaseFast` and the platforms `x86_64-windows`, `aarch64-windows`, `x86_64-linux`, `aarch64-linux` and `wasm32-wasi`.
+
 ## Folder mode: Build, Rebuild and Clean
 
-* **Build** runs `zig build` for the selected configuration (e.g. `x86_64-windows|Debug`). The executable goes to `zig-out\<configuration>`, intermediate files to `.zig-cache\<configuration>`. The progress bar in the status bar shows that the build is running. To see every command zig runs, enable [Folder Mode]→**Use verbose compiler output**.
-* **Clean**: if `build.zig` has a `clean` step, ZigVS runs it. Otherwise ZigVS deletes `zig-out\<configuration>` and `.zig-cache\<configuration>`. If a file is still in use (e.g. the program is running), Clean fails and names the folder. `zig-out\lib` and `zig-out\include` are shared by all configurations and are not deleted. To run a different step, set it in [Folder Mode]→**Clean** (empty = the behavior described here).
+* **Build** runs `zig build` for the selected configuration and platform (e.g. `Debug` and `x86_64-windows`). The executable goes to `zig-out\<platform>-<configuration>`, intermediate files to `.zig-cache\<platform>-<configuration>`. The progress bar in the status bar shows that the build is running. To see every command zig runs, enable [Folder Mode]→**Use verbose compiler output**.
+* **Clean**: if `build.zig` has a `clean` step, ZigVS runs it. Otherwise ZigVS deletes `zig-out\<platform>-<configuration>` and `.zig-cache\<platform>-<configuration>`. If a file is still in use (e.g. the program is running), Clean fails and names the folder. `zig-out\lib` and `zig-out\include` are shared by all configurations and are not deleted. To run a different step, set it in [Folder Mode]→**Clean** (empty = the behavior described here).
 * **Rebuild** does Clean and then Build in one run; the build only starts when Clean succeeded.
 
 ## Useful debugger actions

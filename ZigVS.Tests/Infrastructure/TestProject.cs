@@ -8,9 +8,9 @@ namespace ZigVS.Tests.Infrastructure
 
     internal sealed class TestProject : IDisposable
     {
-        internal const string Debug = "x86_64-windows|Debug";
-        internal const string ReleaseFast = "x86_64-windows|ReleaseFast";
-        internal const string LinuxDebug = "x86_64-linux|Debug";
+        internal static readonly FolderModeConfiguration Debug = new FolderModeConfiguration("x86_64-windows", "Debug");
+        internal static readonly FolderModeConfiguration ReleaseFast = new FolderModeConfiguration("x86_64-windows", "ReleaseFast");
+        internal static readonly FolderModeConfiguration LinuxDebug = new FolderModeConfiguration("x86_64-linux", "Debug");
 
         internal const string IntermediateDirectoryName = ".zig-cache";
         internal const string OutputDirectoryName = "zig-out";
@@ -60,11 +60,11 @@ namespace ZigVS.Tests.Infrastructure
             return project;
         }
 
-        internal string IntermediateDirectory(string configuration) =>
-            Path.Combine(Directory, IntermediateDirectoryName, FolderModeBuildArguments.ConvertConfigurationToDirectoryName(configuration));
+        internal string IntermediateDirectory(FolderModeConfiguration configuration) =>
+            Path.Combine(Directory, IntermediateDirectoryName, configuration.DirectoryName);
 
-        internal string OutputDirectory(string configuration) =>
-            Path.Combine(Directory, OutputDirectoryName, FolderModeBuildArguments.ConvertConfigurationToDirectoryName(configuration));
+        internal string OutputDirectory(FolderModeConfiguration configuration) =>
+            Path.Combine(Directory, OutputDirectoryName, configuration.DirectoryName);
 
         internal string WriteFile(string relativePath, string content)
         {
@@ -83,13 +83,13 @@ namespace ZigVS.Tests.Infrastructure
             return fullPath;
         }
 
-        internal string CreateOutputFile(string configuration, string fileName) =>
+        internal string CreateOutputFile(FolderModeConfiguration configuration, string fileName) =>
             CreateEmptyFile(Path.Combine(OutputDirectory(configuration), fileName));
 
-        internal void CreateIntermediateDirectory(string configuration) =>
+        internal void CreateIntermediateDirectory(FolderModeConfiguration configuration) =>
             System.IO.Directory.CreateDirectory(IntermediateDirectory(configuration));
 
-        internal BuildArtifactResolutionRequest ResolutionRequest(string configuration, string zigExePath)
+        internal BuildArtifactResolutionRequest ResolutionRequest(FolderModeConfiguration configuration, string zigExePath)
         {
             return new BuildArtifactResolutionRequest
             {
@@ -105,7 +105,7 @@ namespace ZigVS.Tests.Infrastructure
             };
         }
 
-        internal OutputNameCaptureRequest CaptureRequest(string configuration, string zigExePath)
+        internal OutputNameCaptureRequest CaptureRequest(FolderModeConfiguration configuration, string zigExePath)
         {
             return new OutputNameCaptureRequest
             {

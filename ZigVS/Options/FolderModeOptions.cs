@@ -57,61 +57,43 @@ namespace ZigVS
         [DefaultValue(Parameter.c_buildFileName)]
         public string BuildFileName { get; set; } = Parameter.c_buildFileName;
 
-        [Category("2) Configuration")]
-        [DisplayName("Architecture enumeration")]
-        [Description("Architecture enumeration")]
-        [DefaultValue("x86_64 aarch64")]
-        public string ArchitectureList { get; set; } = "x86_64 aarch64 wasm32";
-
-        [Category("2) Configuration")]
-        [DisplayName("OS enumeration")]
-        [Description("OS enumeration")]
-        [DefaultValue("windows linux")]
-        public string OSList { get; set; } = "windows linux wasi";
-
-        [Category("2) Configuration")]
-        [DisplayName("Optimize enumeration")]
-        [Description("Optimize enumeration")]
-        [DefaultValue("Debug ReleaseFast")]
-        public string OptimizeList { get; set; } = "Debug ReleaseFast";
-
-        [Category("3) Command")]
+        [Category("2) Command")]
         [DisplayName("Build")]
         [Description("Build Command")]
         [DefaultValue("")]
         public string BuildCommand_build { get; set; } = "";
 
-        [Category("3) Command")]
+        [Category("2) Command")]
         [DisplayName("Clean")]
         [Description("Step that Build > Clean runs (zig build <step>). Empty = automatic: run the 'clean' step of build.zig if it has one, otherwise delete zig-out\\<configuration> and .zig-cache\\<configuration>. 'uninstall' (the old default) also means automatic.")]
         [DefaultValue("")]
         public string BuildCommand_clean { get; set; } = "";
 
-        [Category("3) Command")]
+        [Category("2) Command")]
         [DisplayName("Use verbose compiler output")]
         [Description("Pass --verbose to zig build: the Build output shows every command zig runs.")]
         [DefaultValue(false)]
         public bool VerboseCompilerOutput { get; set; } = false;
 
-        [Category("4) Directory")]
+        [Category("3) Directory")]
         [DisplayName("Intermediate Directory Name")]
         [Description("Intermediate Directory Name.")]
         [DefaultValue("int")]
         public string IntermediateDirectoryName { get; set; } = ".zig-cache";
 
-        [Category("4) Directory")]
+        [Category("3) Directory")]
         [DisplayName("Output Directory Name")]
         [Description("Output Directory Name.")]
         [DefaultValue("out")]
         public string OutputDirectoryName { get; set; } = "zig-out";
 
-        [Category("4) Directory")]
+        [Category("3) Directory")]
         [DisplayName("Package Directory Name")]
         [Description("Package Directory Name.")]
         [DefaultValue("lib")]
         public string PackageDirectoryName { get; set; } = "lib";
 
-        [Category("5) Pre Debug")]
+        [Category("4) Pre Debug")]
         [DisplayName("Pre Debug Command")]
         [Description("This command will be executed before the debugger launches. It is useful for copying the output files to the target platform.")]
         [DefaultValue("")]
@@ -120,44 +102,44 @@ namespace ZigVS
         [Browsable(false)]
         public string PreDebugCommandExpanded => EnvExpander.Expand(PreDebugCommand);
 
-        [Category("5) Pre Debug")]
+        [Category("4) Pre Debug")]
         [DisplayName("Pre Debug Command Arguments")]
         [Description("Arguments for Pre Debug Command.")]
         [DefaultValue("")]
         public string PreDebugCommandArguments { get; set; } = "";
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName(" Debug Engine")]
         [Description("MIEngine supports WSL,Docker,SSH / Linux,Android,iOS,macOS.")]
         [DefaultValue(DebugEngine.WindowsNative)]
         [TypeConverter(typeof(EnumConverter))]
         public DebugEngine DebugEngine { get; set; } = DebugEngine.WindowsNative;
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName(" MIEngine launch Options file name")]
         [Description("MIEngine requires a json/xml file to set options")]
         [DefaultValue("LaunchOptions.xml")]
         public string LaunchOptionFileName { get; set; } = "LaunchOptions.xml";
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName("Command Arguments")]
         [Description("The command line arguments to path to the application")]
         [DefaultValue("")]
         public string Arguments { get; set; } = "";
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName("Redirect stdout to Output window")]
         [Description("True: the program's stdout and stderr go to the Output window. False: a console program writes to its own console window.")]
         [DefaultValue(false)]
         public bool RedirectStdoutToOutputWindow { get; set; } = false;
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName("Debug artifact")]
         [Description("Name of the executable to debug when build.zig installs several (its .name in build.zig, e.g. 'level-editor'). Empty, or not installed by a project: the one the 'run' step runs, otherwise the first installed one.")]
         [DefaultValue("")]
         public string DebugArtifactName { get; set; } = "";
 
-        [Category("6) Debug")]
+        [Category("5) Debug")]
         [DisplayName("Output name capturer")]
         [Description("Complete build runner that ZigVS runs with 'zig build --build-runner' to find the executable to debug. It runs build() and prints the installed path of the executable as the last line of stdout. Written for zig " + CoreCompatibility.Build.OutputNameCapturerCode.TargetZigVersion + ".")]
         [DefaultValue(CoreCompatibility.Build.OutputNameCapturerCode.Default)]

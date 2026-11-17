@@ -10,8 +10,8 @@ namespace ZigVS.Tests.Infrastructure
 
     internal static class FolderModeCommands
     {
-        internal const string Debug = TestProject.Debug;
-        internal const string ReleaseFast = TestProject.ReleaseFast;
+        internal static readonly FolderModeConfiguration Debug = TestProject.Debug;
+        internal static readonly FolderModeConfiguration ReleaseFast = TestProject.ReleaseFast;
 
         internal static string BuildZigWithStep(string stepName) => $$"""
             const std = @import("std");
@@ -64,7 +64,7 @@ namespace ZigVS.Tests.Infrastructure
         {
             TestProject project = TestProject.Create(projectFolder);
             project.WriteBuildZig(buildZig);
-            foreach (string configuration in new[] { Debug, ReleaseFast })
+            foreach (FolderModeConfiguration configuration in new[] { Debug, ReleaseFast })
             {
                 project.CreateOutputFile(configuration, "game.exe");
                 project.CreateOutputFile(configuration, "game.pdb");
@@ -74,17 +74,18 @@ namespace ZigVS.Tests.Infrastructure
             return project;
         }
 
-        internal static string StaleCacheFile(TestProject project, string configuration) =>
+        internal static string StaleCacheFile(TestProject project, FolderModeConfiguration configuration) =>
             Path.Combine(project.IntermediateDirectory(configuration), "o", "0123456789abcdef0123456789abcdef", "game.obj");
 
-        internal static FolderModeCleanCommandRequest Request(TestProject project, string configuredStep, string buildStep = "", string configuration = Debug)
+        internal static FolderModeCleanCommandRequest Request(TestProject project, string configuredStep, string buildStep = "", FolderModeConfiguration? configuration = null)
         {
+            FolderModeConfiguration requested = configuration ?? Debug;
             return new FolderModeCleanCommandRequest
             {
                 ZigExePath = Zig.ExePath,
-                Configuration = configuration,
-                IntermediateDirectory = project.IntermediateDirectory(configuration),
-                OutputDirectory = project.OutputDirectory(configuration),
+                Configuration = requested,
+                IntermediateDirectory = project.IntermediateDirectory(requested),
+                OutputDirectory = project.OutputDirectory(requested),
                 ConfiguredStep = configuredStep,
                 BuildStep = buildStep
             };

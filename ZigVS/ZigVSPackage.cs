@@ -131,6 +131,8 @@ namespace ZigVS
             _ = Command.OpenRepositoryCommand.InitializeAsync();
             _ = Command.PasteJSONAsStructCommand.InitializeAsync();
             _ = Command.GenerateTestSkeletonCommand.InitializeAsync();
+            _ = Command.ConfigurationComboCommands.InitializeAsync();
+            _ = Command.ConfigurationManagerCommand.InitializeAsync();
             _ = Command.AddCommentCommand.InitializeAsync();
             _ = Command.RemoveCommentCommand.InitializeAsync();
             _ = Command.AddDocCommentCommand.InitializeAsync();

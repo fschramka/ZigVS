@@ -65,7 +65,7 @@ namespace ZigVS
 
         public IFileContextProvider CreateProvider(IWorkspace i_IWorkspace)
         {
-            return new FileContextProvider();
+            return new FileContextProvider(i_IWorkspace.Location);
         }
     }
 }

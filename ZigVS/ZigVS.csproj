@@ -77,6 +77,9 @@
       <DependentUpon>Command.vsct</DependentUpon>
     </Compile>
     <Compile Include="Command\CommandDefinition.cs" />
+    <Compile Include="Command\ConfigurationComboCommands.cs" />
+    <Compile Include="Command\ConfigurationManagerCommand.cs" />
+    <Compile Include="Command\ConfigurationManager\ConfigurationManagerDialog.cs" />
     <Compile Include="Command\DebugEngineSelectorCommand.cs" />
     <Compile Include="Command\HelpCommand.cs" />
     <Compile Include="Command\OpenRepositoryCommand.cs" />
@@ -119,6 +122,8 @@
     <Compile Include="CoreCompatibility\Build\FolderModeBuildArtifactResolver.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeBuildRunner.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeCleanCommand.cs" />
+    <Compile Include="CoreCompatibility\Build\FolderModeConfiguration.cs" />
+    <Compile Include="CoreCompatibility\Build\FolderModeConfigurationSet.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeRebuildCommand.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeScript.cs" />
     <Compile Include="CoreCompatibility\Build\OutputNameCapturer.cs" />
@@ -142,6 +147,9 @@
     <Compile Include="FolderMode\BuildActionProviderFactory.cs" />
     <Compile Include="FolderMode\BuildErrorList.cs" />
     <Compile Include="FolderMode\BuildOutputPane.cs" />
+    <Compile Include="FolderMode\FolderModeBuildState.cs" />
+    <Compile Include="FolderMode\FolderModeConfigurationStore.cs" />
+    <Compile Include="FolderMode\FolderModeWorkspace.cs" />
     <Compile Include="FolderMode\StatusBarBuildProgress.cs" />
     <Compile Include="FolderMode\ZigBuildContext.cs" />
     <Compile Include="Editor\ContentDefinition.cs" />

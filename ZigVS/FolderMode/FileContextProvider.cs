@@ -47,8 +47,6 @@ a particular purpose and non-infringement.
 
 namespace ZigVS
 {
-    using ZigVS.CoreCompatibility;
-    using ZigVS.CoreCompatibility.Build;
     using Microsoft.VisualStudio.Workspace;
     using Microsoft.VisualStudio.Workspace.Build;
     using System.Collections.Generic;
@@ -58,74 +56,42 @@ namespace ZigVS
 
     public sealed class FileContextProvider : IFileContextProvider, IFileContextProvider<string>
     {
-        public FileContextProvider() { }
+        readonly string m_workspaceRootString;
+
+        public FileContextProvider(string i_workspaceRootString)
+        {
+            m_workspaceRootString = i_workspaceRootString;
+        }
 
         public Task<IReadOnlyCollection<FileContext>> GetContextsForFileAsync(string i_filePath, string i_context, CancellationToken i_CancellationToken)
         {
             return GetContextsForFileAsync(i_filePath, i_CancellationToken);
         }
 
-        public async Task<IReadOnlyCollection<FileContext>> GetContextsForFileAsync(string i_filePath, CancellationToken cancellationToken)
+        public Task<IReadOnlyCollection<FileContext>> GetContextsForFileAsync(string i_filePath, CancellationToken cancellationToken)
         {
-            var l_fileContextList = new List<FileContext>();
-
-            var l_GeneralOptions = await GeneralOptions.GetLiveInstanceAsync();
-            var l_FolderModeOptions = await FolderModeOptions.GetLiveInstanceAsync();
-
-            if (l_GeneralOptions != null && l_FolderModeOptions != null)
+            if (!Path.GetFileName(i_filePath).Equals(Parameter.c_buildFileName))
             {
-                if (Path.GetFileName(i_filePath).Equals(Parameter.c_buildFileName))
-                {
-                    ToolchainProbeResult zigProbe = CoreServices.ToolchainProbe.Probe(new ToolchainProbeRequest
-                    {
-                        Label = "Global zig.exe",
-                        RawValue = l_GeneralOptions.ToolPath,
-                        ExpandedValue = l_GeneralOptions.ToolPathExpanded,
-                        DefaultFileName = Parameter.c_compilerFileName
-                    });
-
-                    string buildToolPath = !string.IsNullOrWhiteSpace(zigProbe.ResolvedPath)
-                        ? zigProbe.ResolvedPath!
-                        : l_GeneralOptions.ToolPathExpanded;
-
-                    foreach (var l_configuration in Build.ConfigurationList())
-                    {
-                        string l_workingDirectory = Path.GetDirectoryName(i_filePath);
-                        var l_BuildCommand = new ProcessCommand
-                        {
-                            FileName = buildToolPath,
-                            Arguments = Build.CreateBuildCommand(l_workingDirectory, l_configuration, l_FolderModeOptions.BuildCommand_build, l_FolderModeOptions.VerboseCompilerOutput)
-                        };
-                        var l_CleanRequest = new FolderModeCleanCommandRequest
-                        {
-                            ZigExePath = buildToolPath,
-                            Configuration = l_configuration,
-                            IntermediateDirectory = Build.GetIntermediatePath(l_workingDirectory, l_configuration),
-                            OutputDirectory = Build.GetOutputPath(l_workingDirectory, l_configuration),
-                            ConfiguredStep = l_FolderModeOptions.BuildCommand_clean,
-                            BuildStep = l_FolderModeOptions.BuildCommand_build,
-                            Verbose = l_FolderModeOptions.VerboseCompilerOutput
-                        };
-                        l_fileContextList.Add(CreateFileContext(
-                            BuildContextTypes.BuildContextTypeGuid, l_BuildCommand, l_configuration, l_workingDirectory, i_filePath));
-                        l_fileContextList.Add(CreateFileContext(
-                            BuildContextTypes.CleanContextTypeGuid, FolderModeCleanCommand.Create(l_CleanRequest), l_configuration, l_workingDirectory, i_filePath));
-                        l_fileContextList.Add(CreateFileContext(
-                            BuildContextTypes.RebuildContextTypeGuid, FolderModeRebuildCommand.Create(l_CleanRequest), l_configuration, l_workingDirectory, i_filePath));
-                    }
-                    return await Task.FromResult(l_fileContextList.ToArray());
-                }
-
+                return Task.FromResult<IReadOnlyCollection<FileContext>>(FileContext.EmptyFileContexts);
             }
-            return FileContext.EmptyFileContexts;
+
+            string l_workingDirectory = Path.GetDirectoryName(i_filePath);
+            IReadOnlyCollection<FileContext> l_FileContexts = new[]
+            {
+                CreateFileContext(BuildContextTypes.BuildContextTypeGuid, l_workingDirectory, i_filePath),
+                CreateFileContext(BuildContextTypes.CleanContextTypeGuid, l_workingDirectory, i_filePath),
+                CreateFileContext(BuildContextTypes.RebuildContextTypeGuid, l_workingDirectory, i_filePath)
+            };
+
+            return Task.FromResult(l_FileContexts);
         }
 
-        static FileContext CreateFileContext(System.Guid i_contextType, ProcessCommand i_Command, string i_configuration, string i_workingDirectory, string i_filePath)
+        FileContext CreateFileContext(System.Guid i_contextType, string i_workingDirectory, string i_filePath)
         {
             return new FileContext(
                 FileContextProviderFactory.s_ProviderTypeGuid,
                 i_contextType,
-                new ZigBuildContext(i_configuration, i_Command, i_workingDirectory, i_filePath),
+                new ZigBuildContext(m_workspaceRootString, i_workingDirectory, i_filePath),
                 new string[] { i_filePath });
         }
     }

@@ -47,78 +47,79 @@ a particular purpose and non-infringement.
 
 namespace ZigVS
 {
-    using Microsoft.VisualStudio.Shell;
+    using ZigVS.CoreCompatibility;
     using ZigVS.CoreCompatibility.Build;
-    using System.Collections.Generic;
     using System.IO;
+    using System.Threading.Tasks;
 
 #nullable enable
 #pragma warning disable VSTHRD002
     public class Build
     {
-        const char c_platformSplitter = '-';
-        const char c_configurationSplitter = '|';
-        const char c_spacer = ' ';
-
-        public static List<System.String> ConfigurationList()
+        internal static FolderModeConfiguration GetActiveConfiguration(string? i_workspaceRootString)
         {
-            List<System.String> r_ConfigurationList = new List<System.String>();
-
-            var l_FolderModeOptions = ThreadHelper.JoinableTaskFactory.Run(async () => {
-                return await FolderModeOptions.GetLiveInstanceAsync();
-            });
-
-            if (l_FolderModeOptions != null)
-            {
-                try
-                {
-                    string[] l_ArchitectureArray = l_FolderModeOptions.ArchitectureList.Split(c_spacer);
-                    string[] l_OSArray = l_FolderModeOptions.OSList.Split(c_spacer);
-                    string[] l_OptimizeArray = l_FolderModeOptions.OptimizeList.Split(c_spacer);
-
-                    foreach (var l_Architecture in l_ArchitectureArray)
-                    {
-                        foreach (var l_OS in l_OSArray)
-                        {
-                            foreach (var l_Optimize in l_OptimizeArray)
-                            {
-                                var l_ConfigurationString = l_Architecture + c_platformSplitter + l_OS + c_configurationSplitter + l_Optimize;
-                                r_ConfigurationList.Add(l_ConfigurationString);
-                            }
-                        }
-                    }
-                }
-                catch { }
-                if (r_ConfigurationList.Count == 0)
-                {
-                    r_ConfigurationList = new List<System.String>()
-                    {
-                        "x86_64-windows|Debug",
-                        "x86_64-windows|ReleaseFast",
-                        "aarch64-windows|Debug",
-                        "aarch64-windows|ReleaseFast",
-                        "x86_64-linux|Debug",
-                        "x86_64-linux|ReleaseFast",
-                        "aarch64-linux|Debug",
-                        "aarch64-linux|ReleaseFast"
-                    };
-                }
-            }
-            return r_ConfigurationList;
+            return FolderModeConfigurationStore.Load(i_workspaceRootString).Active;
         }
 
-        public static string CreateBuildCommand(
-            string i_workingDirectoryString, System.String i_ConfigurationString, string i_commandString = "", bool i_verbose = false)
+        internal static async Task<ProcessCommand?> CreateCommandAsync(
+            FolderModeOperation i_Operation, string i_workingDirectoryString, FolderModeConfiguration i_Configuration)
+        {
+            var l_GeneralOptions = await GeneralOptions.GetLiveInstanceAsync();
+            var l_FolderModeOptions = await FolderModeOptions.GetLiveInstanceAsync();
+            if (l_GeneralOptions == null || l_FolderModeOptions == null)
+            {
+                return null;
+            }
+
+            ToolchainProbeResult l_ZigProbe = CoreServices.ToolchainProbe.Probe(new ToolchainProbeRequest
+            {
+                Label = "Global zig.exe",
+                RawValue = l_GeneralOptions.ToolPath,
+                ExpandedValue = l_GeneralOptions.ToolPathExpanded,
+                DefaultFileName = Parameter.c_compilerFileName
+            });
+
+            string l_buildToolPath = !string.IsNullOrWhiteSpace(l_ZigProbe.ResolvedPath)
+                ? l_ZigProbe.ResolvedPath!
+                : l_GeneralOptions.ToolPathExpanded;
+
+            if (i_Operation == FolderModeOperation.Build)
+            {
+                return new ProcessCommand
+                {
+                    FileName = l_buildToolPath,
+                    Arguments = CreateBuildArguments(i_workingDirectoryString, i_Configuration, l_FolderModeOptions.BuildCommand_build, l_FolderModeOptions.VerboseCompilerOutput)
+                };
+            }
+
+            var l_CleanRequest = new FolderModeCleanCommandRequest
+            {
+                ZigExePath = l_buildToolPath,
+                Configuration = i_Configuration,
+                IntermediateDirectory = GetIntermediatePath(i_workingDirectoryString, i_Configuration),
+                OutputDirectory = GetOutputPath(i_workingDirectoryString, i_Configuration),
+                ConfiguredStep = l_FolderModeOptions.BuildCommand_clean,
+                BuildStep = l_FolderModeOptions.BuildCommand_build,
+                Verbose = l_FolderModeOptions.VerboseCompilerOutput
+            };
+
+            return i_Operation == FolderModeOperation.Clean
+                ? FolderModeCleanCommand.Create(l_CleanRequest)
+                : FolderModeRebuildCommand.Create(l_CleanRequest);
+        }
+
+        internal static string CreateBuildArguments(
+            string i_workingDirectoryString, FolderModeConfiguration i_Configuration, string i_commandString = "", bool i_verbose = false)
         {
             return FolderModeBuildArguments.Create(
-                i_ConfigurationString,
-                GetIntermediatePath(i_workingDirectoryString, i_ConfigurationString),
-                GetOutputPath(i_workingDirectoryString, i_ConfigurationString),
+                i_Configuration,
+                GetIntermediatePath(i_workingDirectoryString, i_Configuration),
+                GetOutputPath(i_workingDirectoryString, i_Configuration),
                 i_commandString,
                 i_verbose);
         }
 
-        public static string GetIntermediatePath(string i_workingDirectoryString, System.String? i_ConfigurationString)
+        internal static string GetIntermediatePath(string i_workingDirectoryString, FolderModeConfiguration i_Configuration)
         {
             string r_IntermediatePath = "";
             var l_FolderModeOptions = FolderModeOptions.GetLiveInstanceAsync().Result;
@@ -127,12 +128,12 @@ namespace ZigVS
                 r_IntermediatePath = Path.Combine(
                     i_workingDirectoryString,
                     l_FolderModeOptions.IntermediateDirectoryName,
-                    ConvertConfigurationToDirectoryName(i_ConfigurationString));
+                    i_Configuration.DirectoryName);
             }
             return r_IntermediatePath;
         }
 
-        public static string GetOutputPath(string i_workingDirectoryString, System.String? i_ConfigurationString)
+        internal static string GetOutputPath(string i_workingDirectoryString, FolderModeConfiguration i_Configuration)
         {
             string r_OutputPath = "";
             var l_FolderModeOptions = FolderModeOptions.GetLiveInstanceAsync().Result;
@@ -141,24 +142,9 @@ namespace ZigVS
                 r_OutputPath = Path.Combine(
                     i_workingDirectoryString,
                     l_FolderModeOptions.OutputDirectoryName,
-                    ConvertConfigurationToDirectoryName(i_ConfigurationString));
+                    i_Configuration.DirectoryName);
             }
             return r_OutputPath;
-        }
-
-        public static string ConvertConfigurationToDirectoryName(System.String? i_ConfigurationString)
-        {
-            return FolderModeBuildArguments.ConvertConfigurationToDirectoryName(i_ConfigurationString);
-        }
-
-        public static string GetArchitecture(System.String i_ConfigurationString)
-        {
-            return FolderModeBuildArguments.GetArchitecture(i_ConfigurationString);
-        }
-
-        public static string GetMode(System.String i_ConfigurationString)
-        {
-            return FolderModeBuildArguments.GetMode(i_ConfigurationString);
         }
     }
 #pragma warning restore VSTHRD002

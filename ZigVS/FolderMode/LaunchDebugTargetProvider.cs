@@ -48,6 +48,7 @@ a particular purpose and non-infringement.
 namespace ZigVS
 {
     using ZigVS.CoreCompatibility;
+    using ZigVS.CoreCompatibility.Build;
     using Microsoft.VisualStudio.Shell;
     using Microsoft.VisualStudio.Shell.Interop;
     using Microsoft.VisualStudio.Threading;
@@ -136,10 +137,7 @@ namespace ZigVS
                     
                     string l_locationPath = Path.GetDirectoryName(l_absoluteTargetPath);
                     string l_workspacePath = i_IWorkspace.Location;
-
-                    string l_relativeTargetPath = l_absoluteTargetPath.Substring(l_workspacePath.Length + 1);
-                    var l_Configuration = l_ProjectConfigurationService.GetActiveProjectBuildConfiguration(
-                        new ProjectTargetFileContext(l_relativeTargetPath/*Build.c_buildFileName*/));
+                    FolderModeConfiguration l_Configuration = Build.GetActiveConfiguration(l_workspacePath);
 
                     string l_intPath = Build.GetIntermediatePath(l_locationPath, l_Configuration);
                     string l_outPath = Build.GetOutputPath(l_locationPath, l_Configuration);
@@ -179,7 +177,7 @@ namespace ZigVS
                         IntermediateDirectory = l_intPath,
                         OutputDirectory = l_outPath,
                         WorkingDirectory = l_locationPath,
-                        Configuration = l_Configuration ?? string.Empty,
+                        Configuration = l_Configuration,
                         FallbackExecutableBaseName = Path.GetFileName(l_locationPath.TrimEnd(Path.DirectorySeparatorChar)),
                         ExecutableExtension = Parameter.c_windowsExecutableFileExtension,
                         ResolvedZigExePath = l_ZigProbe.ResolvedPath!,

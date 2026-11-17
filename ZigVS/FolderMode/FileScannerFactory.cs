@@ -55,6 +55,8 @@ namespace ZigVS
     // Read https://learn.microsoft.com/en-us/visualstudio/extensibility/workspace-indexing?view=vs-2022
 
     [ExportFileScanner(
+        options: FileScannerOptions.None,
+        version: c_VersionString,
         type: c_GUIDString,
         language: Parameter.c_languageName,
         supportedFileExtensions: new[] { Parameter.c_buildFileName, Parameter.c_fileExtension, },
@@ -64,11 +66,12 @@ namespace ZigVS
     public class FileScannerFactory : IWorkspaceProviderFactory<IFileScanner>
     {
         public const string c_GUIDString = "53FACDEF-3DFB-4173-A453-45139E4FE9B0";
+        const string c_VersionString = "4.0";
         public static readonly Guid s_ProviderTypeGuid = new Guid(c_GUIDString);
 
         public IFileScanner CreateProvider(IWorkspace i_IWorkspace)
         {
-            return new FileScanner(/*workspaceContext.GetService<IMetadataService>()*/);
+            return new FileScanner();
         }
     }
 }

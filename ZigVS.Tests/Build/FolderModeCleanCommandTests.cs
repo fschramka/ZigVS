@@ -12,8 +12,8 @@ namespace ZigVS.Tests.Build
     [TestCategory("Integration")]
     public sealed class FolderModeCleanCommandTests
     {
-        const string Debug = FolderModeCommands.Debug;
-        const string ReleaseFast = FolderModeCommands.ReleaseFast;
+        static readonly FolderModeConfiguration Debug = FolderModeCommands.Debug;
+        static readonly FolderModeConfiguration ReleaseFast = FolderModeCommands.ReleaseFast;
 
         static Task<ProcessRunResult> RunCleanAsync(TestProject project, string configuredStep) =>
             FolderModeCommands.RunAsync(project, FolderModeCleanCommand.Create(FolderModeCommands.Request(project, configuredStep)), "Clean");

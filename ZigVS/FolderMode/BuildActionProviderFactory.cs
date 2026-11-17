@@ -99,22 +99,48 @@ namespace ZigVS
 
             public async Task<IFileContextActionResult> ExecuteAsync(IProgress<IFileContextActionProgressUpdate> i_Progress, CancellationToken i_CancellationToken)
             {
+                await FolderModeBuildState.BeginAsync();
+                try
+                {
+                    return await RunAsync(i_CancellationToken);
+                }
+                finally
+                {
+                    await FolderModeBuildState.EndAsync();
+                }
+            }
+
+            async Task<IFileContextActionResult> RunAsync(CancellationToken i_CancellationToken)
+            {
+                await TaskScheduler.Default;
+                FolderModeConfiguration l_Configuration = Build.GetActiveConfiguration(m_ZigBuildContext.WorkspaceRoot);
+                ProcessCommand? l_Command = await Build.CreateCommandAsync(
+                    m_BuildCommand.Operation, m_ZigBuildContext.WorkingDirectory, l_Configuration);
+
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync(i_CancellationToken);
                 BuildOutputPane l_BuildOutputPane = BuildOutputPane.Create();
                 var l_StatusBarBuildProgress = new StatusBarBuildProgress(
-                    m_BuildCommand.ProgressVerb + " " + m_ZigBuildContext.BuildFilePath + " (" + m_ZigBuildContext.BuildConfiguration + ")");
+                    m_BuildCommand.ProgressVerb + " " + m_ZigBuildContext.BuildFilePath + " (" + l_Configuration + ")");
 
                 await BuildErrorList.ClearAsync();
+
+                if (l_Command == null)
+                {
+                    l_BuildOutputPane.WriteLine("Could not load the ZigVS options.");
+                    await l_BuildOutputPane.FlushAsync();
+                    await l_StatusBarBuildProgress.CompleteAsync();
+                    return new BuildProjectIncrementalResult(false, 0, 1, 0);
+                }
 
                 await TaskScheduler.Default;
                 var l_FolderModeBuildRunner = new FolderModeBuildRunner(new ProcessRunner(), l_BuildOutputPane, l_StatusBarBuildProgress);
                 FolderModeBuildResult l_FolderModeBuildResult = await l_FolderModeBuildRunner.RunAsync(new FolderModeBuildRequest
                 {
                     Operation = m_BuildCommand.Operation,
-                    Command = m_ZigBuildContext.Command,
+                    Command = l_Command,
                     WorkingDirectory = m_ZigBuildContext.WorkingDirectory,
                     BuildFilePath = m_ZigBuildContext.BuildFilePath,
-                    Configuration = m_ZigBuildContext.BuildConfiguration
+                    Configuration = l_Configuration
                 }, i_CancellationToken);
                 await l_BuildOutputPane.FlushAsync();
                 await BuildErrorList.AddAsync(l_FolderModeBuildResult.Diagnostics);

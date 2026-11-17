@@ -22,7 +22,7 @@ namespace ZigVS.Tests.OutputNameCapture
         static IBuildArtifactResolver CreateResolver(RecordingOutput output) =>
             new FolderModeBuildArtifactResolver(new OutputNameCapturer(new ProcessRunner(), output), output);
 
-        static (TestProject Project, string Exe) SingleExeProject(string buildZig, string configuration, string installedFileName, string projectFolder = "project")
+        static (TestProject Project, string Exe) SingleExeProject(string buildZig, FolderModeConfiguration configuration, string installedFileName, string projectFolder = "project")
         {
             TestProject project = TestProject.Create(projectFolder);
             project.WriteBuildZig(buildZig);
@@ -31,7 +31,7 @@ namespace ZigVS.Tests.OutputNameCapture
             return (project, exe);
         }
 
-        static async Task AssertResolvesAsync(TestProject project, string configuration, string expectedExe, string debugArtifactName = "")
+        static async Task AssertResolvesAsync(TestProject project, FolderModeConfiguration configuration, string expectedExe, string debugArtifactName = "")
         {
             var output = new RecordingOutput();
             BuildArtifactResolutionRequest request = project.ResolutionRequest(configuration, Zig.ExePath);

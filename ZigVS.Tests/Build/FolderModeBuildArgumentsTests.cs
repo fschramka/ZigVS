@@ -17,20 +17,24 @@ namespace ZigVS.Tests.Build
             return arguments[index + 1];
         }
 
+        static readonly FolderModeConfiguration WindowsDebug = new FolderModeConfiguration("x86_64-windows", "Debug");
+        static readonly FolderModeConfiguration WindowsReleaseFast = new FolderModeConfiguration("x86_64-windows", "ReleaseFast");
+
         [TestMethod]
-        public void Configuration_IsSplitIntoTargetOptimizeModeAndDirectoryName()
+        public void Configuration_KeepsPlatformAndOptimizeModeSeparate()
         {
-            Assert.AreEqual("x86_64-windows", FolderModeBuildArguments.GetArchitecture("x86_64-windows|ReleaseFast"));
-            Assert.AreEqual("ReleaseFast", FolderModeBuildArguments.GetMode("x86_64-windows|ReleaseFast"));
-            Assert.AreEqual("x86_64-windows-ReleaseFast", FolderModeBuildArguments.ConvertConfigurationToDirectoryName("x86_64-windows|ReleaseFast"));
-            Assert.AreEqual("", FolderModeBuildArguments.ConvertConfigurationToDirectoryName(null));
+            Assert.AreEqual("x86_64-windows", WindowsReleaseFast.Platform);
+            Assert.AreEqual("ReleaseFast", WindowsReleaseFast.Optimize);
+            Assert.AreEqual("x86_64-windows-ReleaseFast", WindowsReleaseFast.DirectoryName);
+            Assert.AreEqual("ReleaseFast x86_64-windows", WindowsReleaseFast.ToString());
+            Assert.AreEqual("", FolderModeConfiguration.Empty.DirectoryName);
         }
 
         [TestMethod]
         public void Create_PassesStepTargetOptimizeModeAndDirectories()
         {
             string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(
-                "x86_64-windows|ReleaseFast",
+                WindowsReleaseFast,
                 @"C:\Dev\Game\.zig-cache\x86_64-windows-ReleaseFast",
                 @"C:\Dev\Game\zig-out\x86_64-windows-ReleaseFast",
                 "install"));
@@ -47,7 +51,7 @@ namespace ZigVS.Tests.Build
         public void Create_WithoutVerbose_ZigGetsNoVerboseArgument()
         {
             string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(
-                "x86_64-windows|Debug", @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug"));
+                WindowsDebug, @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug"));
 
             CollectionAssert.DoesNotContain(arguments, "--verbose");
             Assert.AreEqual("build", arguments[0]);
@@ -58,7 +62,7 @@ namespace ZigVS.Tests.Build
         public void Create_WithVerbose_ZigGetsVerboseArgumentAfterTheStep()
         {
             string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(
-                "x86_64-windows|Debug", @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug", "install", verbose: true));
+                WindowsDebug, @"C:\Dev\Game\.zig-cache\x86_64-windows-Debug", @"C:\Dev\Game\zig-out\x86_64-windows-Debug", "install", verbose: true));
 
             CollectionAssert.AreEqual(new[] { "build", "install", "--verbose" }, arguments.Take(3).ToArray());
         }
@@ -71,7 +75,7 @@ namespace ZigVS.Tests.Build
             string intermediate = projectDirectory + @"\.zig-cache\x86_64-windows-Debug";
             string output = projectDirectory + @"\zig-out\x86_64-windows-Debug";
 
-            string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create("x86_64-windows|Debug", intermediate, output));
+            string[] arguments = WindowsCommandLine.Split(FolderModeBuildArguments.Create(WindowsDebug, intermediate, output));
 
             Assert.AreEqual(intermediate, ValueOf(arguments, "--cache-dir"));
             Assert.AreEqual(output, ValueOf(arguments, "--prefix-exe-dir"));

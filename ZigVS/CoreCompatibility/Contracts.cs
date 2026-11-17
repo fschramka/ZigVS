@@ -4,6 +4,7 @@ namespace ZigVS.CoreCompatibility
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using ZigVS.CoreCompatibility.Build;
 
     internal interface IBuildArtifactResolver
     {
@@ -48,7 +49,7 @@ namespace ZigVS.CoreCompatibility
         public string IntermediateDirectory { get; set; } = string.Empty;
         public string OutputDirectory { get; set; } = string.Empty;
         public string WorkingDirectory { get; set; } = string.Empty;
-        public string Configuration { get; set; } = string.Empty;
+        public FolderModeConfiguration Configuration { get; set; } = FolderModeConfiguration.Empty;
         public string FallbackExecutableBaseName { get; set; } = string.Empty;
         public string ExecutableExtension { get; set; } = string.Empty;
         public string ResolvedZigExePath { get; set; } = string.Empty;
@@ -60,7 +61,7 @@ namespace ZigVS.CoreCompatibility
     {
         public string ZigExePath { get; set; } = string.Empty;
         public string BuildFilePath { get; set; } = string.Empty;
-        public string Configuration { get; set; } = string.Empty;
+        public FolderModeConfiguration Configuration { get; set; } = FolderModeConfiguration.Empty;
         public string IntermediateDirectory { get; set; } = string.Empty;
         public string OutputDirectory { get; set; } = string.Empty;
         public string CapturerCode { get; set; } = string.Empty;
@@ -113,7 +114,7 @@ namespace ZigVS.CoreCompatibility
         public ProcessCommand Command { get; set; } = new ProcessCommand();
         public string WorkingDirectory { get; set; } = string.Empty;
         public string BuildFilePath { get; set; } = string.Empty;
-        public string Configuration { get; set; } = string.Empty;
+        public FolderModeConfiguration Configuration { get; set; } = FolderModeConfiguration.Empty;
         public TimeSpan ProgressInterval { get; set; } = TimeSpan.FromMilliseconds(500);
     }
 
@@ -144,7 +145,7 @@ namespace ZigVS.CoreCompatibility
     internal sealed class FolderModeCleanCommandRequest
     {
         public string ZigExePath { get; set; } = string.Empty;
-        public string Configuration { get; set; } = string.Empty;
+        public FolderModeConfiguration Configuration { get; set; } = FolderModeConfiguration.Empty;
         public string IntermediateDirectory { get; set; } = string.Empty;
         public string OutputDirectory { get; set; } = string.Empty;
         public string ConfiguredStep { get; set; } = string.Empty;

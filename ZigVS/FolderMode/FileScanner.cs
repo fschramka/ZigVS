@@ -111,21 +111,18 @@ namespace ZigVS
                         target: null,
                         context: null));
 
-                foreach (var l_configuration in Build.ConfigurationList())
-                {
-                    r_FileDataValueList.Add(new FileDataValue(
-                                            type: BuildConfigurationContext.ContextTypeGuid,
-                                            name: BuildConfigurationContext.DataValueName,
-                                            value: null,
-                                            target: l_configuration,
-                                            context: l_configuration));
-                    r_FileDataValueList.Add(new FileDataValue(
-                                            type: BuildConfigurationContext.ContextTypeGuid,
-                                            name: BuildConfigurationContext.DataValueName,
-                                            value: null,
-                                            target: null,
-                                            context: l_configuration));
-                }
+                r_FileDataValueList.Add(new FileDataValue(
+                                        type: BuildConfigurationContext.ContextTypeGuid,
+                                        name: BuildConfigurationContext.DataValueName,
+                                        value: null,
+                                        target: ZigBuildContext.c_ConfigurationName,
+                                        context: ZigBuildContext.c_ConfigurationName));
+                r_FileDataValueList.Add(new FileDataValue(
+                                        type: BuildConfigurationContext.ContextTypeGuid,
+                                        name: BuildConfigurationContext.DataValueName,
+                                        value: null,
+                                        target: null,
+                                        context: ZigBuildContext.c_ConfigurationName));
             }
             return r_FileDataValueList;
         }

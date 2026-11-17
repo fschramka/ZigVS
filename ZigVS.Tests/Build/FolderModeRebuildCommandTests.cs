@@ -11,8 +11,8 @@ namespace ZigVS.Tests.Build
     [TestCategory("Integration")]
     public sealed class FolderModeRebuildCommandTests
     {
-        const string Debug = FolderModeCommands.Debug;
-        const string ReleaseFast = FolderModeCommands.ReleaseFast;
+        static readonly FolderModeConfiguration Debug = FolderModeCommands.Debug;
+        static readonly FolderModeConfiguration ReleaseFast = FolderModeCommands.ReleaseFast;
 
         static Task<ProcessRunResult> RunRebuildAsync(TestProject project, string configuredCleanStep, string buildStep = "") =>
             FolderModeCommands.RunAsync(project, FolderModeRebuildCommand.Create(FolderModeCommands.Request(project, configuredCleanStep, buildStep)), "Rebuild");
