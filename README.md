@@ -1,7 +1,7 @@
 ﻿# ZigVS (fschramka fork)
 
 > **This is a fork of [ZigVS by LuckyStar Studio LLC](https://github.com/luckystar-studio/ZigVS).**
-> It is maintained by Filip Schramka and is not affiliated with, endorsed by or supported by LuckyStar Studio LLC.
+> It is maintained by fschramka and is not affiliated with, endorsed by or supported by LuckyStar Studio LLC.
 > It is not on the Visual Studio Marketplace; builds are on the [Releases page](https://github.com/fschramka/ZigVS/releases) of this repository.
 > The original copyright notices are kept. The fork, including its changes, is distributed under the same license as the original, the Microsoft Public License (Ms-PL), see [LICENSE.txt](LICENSE.txt).
 > What is different from the original: [What this fork changes](#what-this-fork-changes).
@@ -622,14 +622,14 @@ ZigVS (fschramka fork)
 
 ___
 # Publisher
-This fork: Filip Schramka  
+This fork: fschramka
 Original ZigVS: LuckyStar Studio LLC  
 
 ___
 # Version History
 ```
     Version 0.17.1.0 (unreleased):
-        First release of the fork by Filip Schramka (https://github.com/fschramka/ZigVS). The versions below are releases of the original ZigVS by LuckyStar Studio LLC.
+        First release of the fork by fschramka (https://github.com/fschramka/ZigVS). The versions below are releases of the original ZigVS by LuckyStar Studio LLC.
 
         Improvements
             Added support for Zig 0.17.1 and ZLS 0.17.0. Folder mode supports this Zig version only; Zig 0.16 is no longer supported.
