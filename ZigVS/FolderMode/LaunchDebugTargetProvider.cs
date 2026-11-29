@@ -74,11 +74,12 @@ namespace ZigVS
             IServiceProvider i_IServiceProvider,
             DebugLaunchActionContext i_DebugLaunchActionContext)
         {
+            bool l_noDebug = i_DebugLaunchActionContext.LaunchConfiguration.GetValue<bool>(LaunchConfigurationConstants.NoDebugKey, false);
             Common.ZigVSThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
                 await TaskScheduler.Default;
                 await ExecutePreDebugCommandAsync(i_IWorkspace.Location);
-                await LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext);
+                await LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext, l_noDebug);
             }).FileAndForget("zigvs/foldermode/launchdebugtarget");
         }
 
@@ -121,7 +122,8 @@ namespace ZigVS
         private static async Task LaunchDebuggerAsync(
             IWorkspace i_IWorkspace,
             IServiceProvider i_IServiceProvider,
-            DebugLaunchActionContext i_DebugLaunchActionContext)
+            DebugLaunchActionContext i_DebugLaunchActionContext,
+            bool i_noDebug)
         {
             try
             {
@@ -210,12 +212,25 @@ namespace ZigVS
                         }
                     }
 
+                    string l_exeString = l_ArtifactResolution.ArtifactPath;
+                    string l_argumentsString = l_FolderModeOptions.Arguments;
+                    uint l_launchFlags = (uint)(__VSDBGLAUNCHFLAGS.DBGLAUNCH_Silent | __VSDBGLAUNCHFLAGS.DBGLAUNCH_StopDebuggingOnEnd);
+                    if (i_noDebug)
+                    {
+                        l_launchFlags |= (uint)__VSDBGLAUNCHFLAGS.DBGLAUNCH_NoDebug;
+                        if (!l_FolderModeOptions.RedirectStdoutToOutputWindow)
+                        {
+                            l_argumentsString = "/S /C \"\"" + l_exeString + "\" " + l_argumentsString + " & pause\"";
+                            l_exeString = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+                        }
+                    }
+
                     var l_VsDebugTargetInfo = new VsDebugTargetInfo
                     {
                         dlo = DEBUG_LAUNCH_OPERATION.DLO_CreateProcess,
                         bstrCurDir = Path.GetDirectoryName(l_ArtifactResolution.ArtifactPath) ?? l_outPath,
-                        bstrExe = l_ArtifactResolution.ArtifactPath,
-                        bstrArg = l_FolderModeOptions.Arguments,
+                        bstrExe = l_exeString,
+                        bstrArg = l_argumentsString,
                         bstrEnv = null,
                         /*       env.OverrideProcessEnvironment()
                                .PrependToPathInEnviroment(
@@ -228,7 +243,7 @@ namespace ZigVS
                         bstrMdmRegisteredName = null,
                         bstrRemoteMachine = null,
                         cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<VsDebugTargetInfo>(),
-                        grfLaunch = (uint)(__VSDBGLAUNCHFLAGS.DBGLAUNCH_Silent | __VSDBGLAUNCHFLAGS.DBGLAUNCH_StopDebuggingOnEnd),
+                        grfLaunch = l_launchFlags,
                         fSendStdoutToOutputWindow = l_FolderModeOptions.RedirectStdoutToOutputWindow ? 1 : 0,
                         clsidCustom = l_FolderModeOptions.DebugEngine == DebugEngine.WindowsNative ?
                                 DebugEnginesGuids.NativeOnly_guid : Microsoft.VisualStudio.Project.ProjectConfig.GetMIEngineGuid()

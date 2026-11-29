@@ -114,7 +114,7 @@ Implemented, but only VS shows whether it works:
 - F5 with zig 0.17.1: the exe is found by the capturer (no fallback message in the *Output* window).
 - A compile error with zig 0.17.1 gives one Error List entry, with no extra entry for
   `the following build command exited with code 1`.
-- Fork identity (new extension ID `ZigVS.B07CA792-…`, publisher Filip Schramka): with the original
+- Fork identity (new extension ID `ZigVS.B07CA792-…`, publisher fschramka): with the original
   ZigVS uninstalled, the `.vsix` installs and shows as *ZigVS (fschramka fork)* in *Manage
   Extensions*; *Extensions > ZigVS* has *Issues Page* (opens the fork's issues) and no *Rating and
   Review Page*.
