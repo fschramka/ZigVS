@@ -96,7 +96,6 @@
     <Compile Include="Command\PasteJSONAsStructCommand.cs" />
     <Compile Include="Command\GenerateTestSkeletonCommand.cs" />
     <Compile Include="Command\QAndACommand.cs" />
-    <Compile Include="Command\RatingAndReviewCommand.cs" />
     <Compile Include="Command\ValidateEnvironmentCommand.Refactored.cs" />
     <Compile Include="Command\AddRemoveSeparatorCommandBase.cs" />
     <Compile Include="Command\CommentCommand.cs" />
@@ -124,6 +123,7 @@
     <Compile Include="CoreCompatibility\Build\FolderModeCleanCommand.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeConfiguration.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeConfigurationSet.cs" />
+    <Compile Include="CoreCompatibility\Build\FolderModeDirectories.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeRebuildCommand.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeScript.cs" />
     <Compile Include="CoreCompatibility\Build\OutputNameCapturer.cs" />

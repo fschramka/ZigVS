@@ -2,144 +2,138 @@ namespace ZigVS.CoreCompatibility.Build
 {
     internal static class OutputNameCapturerCode
     {
-        internal const string TargetZigVersion = "0.16.0";
+        internal const string TargetZigVersion = "0.17.1";
 
         internal const string Default =
 @"const std = @import(""std"");
-const builtin = @import(""builtin"");
+const Configuration = std.Build.Configuration;
 
-pub const root = @import(""@build"");
-pub const dependencies = @import(""@dependencies"");
+pub fn main(init: std.process.Init) !void {
+    const arena = init.arena.allocator();
+    const io = init.io;
 
-pub fn main(init: std.process.Init.Minimal) !void {
-    var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    var threaded: std.Io.Threaded = .init(arena, .{ .environ = init.environ, .argv0 = .init(init.args) });
-    defer threaded.deinit();
-    const io = threaded.io();
+    const args = try init.minimal.args.toSlice(arena);
+    if (args.len < 2) return error.MissingZigExePath;
 
-    const args = try init.args.toSlice(arena);
-    if (args.len < 6) return error.MissingRunnerArguments;
-    const cwd = std.Io.Dir.cwd();
-    const zig_lib_directory: std.Build.Cache.Directory = .{ .path = args[2], .handle = try cwd.openDir(io, args[2], .{}) };
-    const build_root_directory: std.Build.Cache.Directory = .{ .path = args[3], .handle = try cwd.openDir(io, args[3], .{}) };
-    const local_cache_directory: std.Build.Cache.Directory = .{ .path = args[4], .handle = try cwd.createDirPathOpen(io, args[4], .{}) };
-    const global_cache_directory: std.Build.Cache.Directory = .{ .path = args[5], .handle = try cwd.createDirPathOpen(io, args[5], .{}) };
-
-    var graph: std.Build.Graph = .{
-        .io = io,
-        .arena = arena,
-        .cache = .{
-            .io = io,
-            .gpa = arena,
-            .manifest_dir = try local_cache_directory.handle.createDirPathOpen(io, ""h"", .{}),
-            .cwd = try std.process.currentPathAlloc(io, arena),
-        },
-        .zig_exe = args[1],
-        .environ_map = try init.environ.createMap(arena),
-        .global_cache_root = global_cache_directory,
-        .zig_lib_directory = zig_lib_directory,
-        .host = .{ .query = .{}, .result = try std.zig.system.resolveTargetQuery(io, .{}) },
-        .time_report = false,
-    };
-    graph.cache.addPrefix(.{ .path = null, .handle = cwd });
-    graph.cache.addPrefix(build_root_directory);
-    graph.cache.addPrefix(local_cache_directory);
-    graph.cache.addPrefix(global_cache_directory);
-    graph.cache.hash.addBytes(builtin.zig_version_string);
-
-    const b = try std.Build.create(&graph, build_root_directory, local_cache_directory, dependencies.root_deps);
-
+    var argv: std.ArrayList([]const u8) = .empty;
+    try argv.appendSlice(arena, &.{ args[1], ""build"", ""--print-configuration-path"" });
+    var build_file: ?[]const u8 = null;
     var install_prefix: ?[]const u8 = null;
-    var dir_list: std.Build.DirList = .{};
-    var output_tmp_nonce: ?[16]u8 = null;
-    var i: usize = 6;
+    var exe_dir: ?[]const u8 = null;
+    var i: usize = 2;
     while (i < args.len) : (i += 1) {
         const arg = args[i];
-        const has_next = i + 1 < args.len;
-        if (std.mem.startsWith(u8, arg, ""-Z"") and arg.len == 18) {
-            output_tmp_nonce = arg[2..18].*;
-        } else if (std.mem.startsWith(u8, arg, ""-D"")) {
-            const opt = arg[2..];
-            if (std.mem.indexOfScalar(u8, opt, '=')) |eq| {
-                _ = try b.addUserInputOption(opt[0..eq], opt[eq + 1 ..]);
-            } else {
-                _ = try b.addUserInputFlag(opt);
-            }
-        } else if ((std.mem.eql(u8, arg, ""-p"") or std.mem.eql(u8, arg, ""--prefix"")) and has_next) {
-            i += 1;
-            install_prefix = args[i];
-        } else if (std.mem.eql(u8, arg, ""--prefix-exe-dir"") and has_next) {
-            i += 1;
-            dir_list.exe_dir = args[i];
-        } else if (std.mem.eql(u8, arg, ""--prefix-lib-dir"") and has_next) {
-            i += 1;
-            dir_list.lib_dir = args[i];
-        } else if (std.mem.eql(u8, arg, ""--prefix-include-dir"") and has_next) {
-            i += 1;
-            dir_list.include_dir = args[i];
-        }
-    }
-    b.resolveInstallPrefix(install_prefix, dir_list);
-
-    try b.runBuild(root);
-
-    if (graph.needed_lazy_dependencies.entries.len != 0) {
-        var buffer: std.ArrayList(u8) = .empty;
-        for (graph.needed_lazy_dependencies.keys()) |k| {
-            try buffer.appendSlice(arena, k);
-            try buffer.append(arena, '\n');
-        }
-        const s = std.fs.path.sep_str;
-        const tmp_sub_path = ""tmp"" ++ s ++ (output_tmp_nonce orelse return error.MissingLazyDependencies);
-        try local_cache_directory.handle.writeFile(io, .{
-            .sub_path = tmp_sub_path,
-            .data = buffer.items,
-            .flags = .{ .exclusive = true },
-        });
-        std.process.exit(3);
+        try argv.append(arena, arg);
+        if (i + 1 >= args.len) continue;
+        const value: *?[]const u8 = if (std.mem.eql(u8, arg, ""--build-file""))
+            &build_file
+        else if (std.mem.eql(u8, arg, ""-p"") or std.mem.eql(u8, arg, ""--prefix""))
+            &install_prefix
+        else if (std.mem.eql(u8, arg, ""--prefix-exe-dir""))
+            &exe_dir
+        else
+            continue;
+        i += 1;
+        value.* = args[i];
+        try argv.append(arena, args[i]);
     }
 
-    const path = selectExecutable(b, graph.environ_map.get(""ZIGVS_DEBUG_ARTIFACT"")) orelse return error.NoInstallableArtifactFound;
+    const configure = try std.process.run(arena, io, .{ .argv = argv.items });
+    try std.Io.File.stderr().writeStreamingAll(io, configure.stderr);
+    switch (configure.term) {
+        .exited => |code| if (code != 0) std.process.exit(code),
+        else => return error.ZigBuildCrashed,
+    }
+    const configuration_path = std.mem.trim(u8, configure.stdout, "" \r\n"");
+    if (configuration_path.len == 0) return error.NoConfigurationPath;
+
+    const cwd = std.Io.Dir.cwd();
+    var file = try cwd.openFile(io, configuration_path, .{});
+    defer file.close(io);
+    const configuration = try Configuration.loadFile(arena, io, file);
+    const c = &configuration;
+
+    const install_artifact = selectInstallArtifact(c, init.environ_map.get(""ZIGVS_DEBUG_ARTIFACT"")) orelse
+        return error.NoInstallableArtifactFound;
+
+    const build_root = if (build_file) |f| std.fs.path.dirname(f) orelse ""."" else ""."";
+    const prefix = install_prefix orelse try std.fs.path.join(arena, &.{ build_root, ""zig-out"" });
+    const ia = install_artifact.ptr(c).extended.get(c.extra).install_artifact;
+    const dest_dir = switch (ia.bin_dir.value.?.unpack().?) {
+        .prefix => prefix,
+        .lib => try std.fs.path.join(arena, &.{ prefix, ""lib"" }),
+        .bin => if (exe_dir) |d| try std.fs.path.resolve(arena, &.{ prefix, d }) else try std.fs.path.join(arena, &.{ prefix, ""bin"" }),
+        .header => try std.fs.path.join(arena, &.{ prefix, ""include"" }),
+        .sub_path => |s| try std.fs.path.join(arena, &.{ prefix, s.slice(c) }),
+    };
+    const sub_path = if (ia.bin_sub_path.value) |s| s.slice(c) else try binName(arena, c, compileStep(c, install_artifact));
+    const path = try std.fs.path.resolve(arena, &.{ try std.process.currentPathAlloc(io, arena), dest_dir, sub_path });
+
     try std.Io.File.stdout().writeStreamingAll(io, path);
     try std.Io.File.stdout().writeStreamingAll(io, ""\n"");
 }
 
-fn selectExecutable(b: *std.Build, wanted: ?[]const u8) ?[]const u8 {
+fn selectInstallArtifact(c: *const Configuration, wanted: ?[]const u8) ?Configuration.Step.Index {
+    const install = topLevelStep(c, ""install"") orelse return null;
+    const installed = install.ptr(c).deps.slice(c);
     if (wanted) |name| {
-        for (b.getInstallStep().dependencies.items) |dep| {
-            const ia = dep.cast(std.Build.Step.InstallArtifact) orelse continue;
-            if (!std.mem.eql(u8, ia.artifact.name, name)) continue;
-            if (ia.artifact.kind != .exe and ia.artifact.kind != .@""test"") continue;
-            const dest_dir = ia.dest_dir orelse continue;
-            return b.getInstallPath(dest_dir, ia.dest_sub_path);
+        for (installed) |step| {
+            if (!installsExecutable(c, step)) continue;
+            const compile = compileStep(c, step).ptr(c).extended.get(c.extra).compile;
+            if (std.mem.eql(u8, compile.root_name.slice(c), name)) return step;
         }
     }
-    if (b.top_level_steps.get(""run"")) |run_step| {
-        for (run_step.step.dependencies.items) |dep| {
-            const run = dep.cast(std.Build.Step.Run) orelse continue;
-            const producer = run.producer orelse continue;
-            if (installedPath(b, producer)) |path| return path;
+    if (topLevelStep(c, ""run"")) |run_step| {
+        for (run_step.ptr(c).deps.slice(c)) |dep| {
+            if (dep.ptr(c).flags(c).tag != .run) continue;
+            const producer = dep.ptr(c).extended.get(c.extra).run.producer.value orelse continue;
+            for (installed) |step| {
+                if (isInstallArtifact(c, step) and compileStep(c, step) == producer) return step;
+            }
         }
     }
-    for (b.getInstallStep().dependencies.items) |dep| {
-        const ia = dep.cast(std.Build.Step.InstallArtifact) orelse continue;
-        if (ia.artifact.kind != .exe and ia.artifact.kind != .@""test"") continue;
-        const dest_dir = ia.dest_dir orelse continue;
-        return b.getInstallPath(dest_dir, ia.dest_sub_path);
+    for (installed) |step| {
+        if (installsExecutable(c, step)) return step;
     }
     return null;
 }
 
-fn installedPath(b: *std.Build, artifact: *std.Build.Step.Compile) ?[]const u8 {
-    for (b.getInstallStep().dependencies.items) |dep| {
-        const ia = dep.cast(std.Build.Step.InstallArtifact) orelse continue;
-        if (ia.artifact != artifact) continue;
-        const dest_dir = ia.dest_dir orelse continue;
-        return b.getInstallPath(dest_dir, ia.dest_sub_path);
+fn topLevelStep(c: *const Configuration, name: []const u8) ?Configuration.Step.Index {
+    for (c.steps, 0..) |*step, index| {
+        if (step.owner != .root or step.flags(c).tag != .top_level) continue;
+        if (std.mem.eql(u8, step.name.slice(c), name)) return @fromBackingInt(@intCast(index));
     }
     return null;
+}
+
+fn isInstallArtifact(c: *const Configuration, step: Configuration.Step.Index) bool {
+    if (step.ptr(c).flags(c).tag != .install_artifact) return false;
+    return step.ptr(c).extended.get(c.extra).install_artifact.bin_dir.value != null;
+}
+
+fn installsExecutable(c: *const Configuration, step: Configuration.Step.Index) bool {
+    if (!isInstallArtifact(c, step)) return false;
+    const kind = compileStep(c, step).ptr(c).extended.get(c.extra).compile.flags3.kind;
+    return kind == .exe or kind == .@""test"";
+}
+
+fn compileStep(c: *const Configuration, install_artifact: Configuration.Step.Index) Configuration.Step.Index {
+    return install_artifact.ptr(c).deps.slice(c)[0];
+}
+
+fn binName(arena: std.mem.Allocator, c: *const Configuration, compile_step: Configuration.Step.Index) ![]const u8 {
+    const compile = compile_step.ptr(c).extended.get(c.extra).compile;
+    const target = compile.root_module.get(c).resolved_target.get(c).?.result.get(c);
+    return std.zig.binNameAlloc(arena, .{
+        .root_name = compile.root_name.slice(c),
+        .cpu_arch = target.flags.cpu_arch.unwrap().?,
+        .os_tag = target.flags.os_tag.unwrap().?,
+        .ofmt = target.flags.object_format.unwrap().?,
+        .abi = target.flags.abi.unwrap().?,
+        .output_mode = compile.flags3.kind.toOutputMode(),
+        .link_mode = compile.flags2.linkage.unwrap(),
+        .version = if (compile.version.value) |v| try std.SemanticVersion.parse(v.slice(c)) else null,
+    });
 }
 ";
     }

@@ -36,10 +36,10 @@ namespace ZigVS
 
             m_ToolchainInstallerWindowControl = this;
 
-            m_ZigVersion_ComboBox.Items.Add("0.16.0");
+            m_ZigVersion_ComboBox.Items.Add("0.17.1");
             m_ZigVersion_ComboBox.Items.Add("master");
 
-            m_ZLSVersion_ComboBox.Items.Add("0.16.0");
+            m_ZLSVersion_ComboBox.Items.Add("0.17.0");
 
             m_CPU_ComboBox.Items.Add("x86_64");
             m_CPU_ComboBox.Items.Add("aarch64");

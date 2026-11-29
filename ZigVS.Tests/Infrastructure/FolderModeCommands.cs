@@ -11,7 +11,7 @@ namespace ZigVS.Tests.Infrastructure
     internal static class FolderModeCommands
     {
         internal static readonly FolderModeConfiguration Debug = TestProject.Debug;
-        internal static readonly FolderModeConfiguration ReleaseFast = TestProject.ReleaseFast;
+        internal static readonly FolderModeConfiguration Fast = TestProject.Fast;
 
         internal static string BuildZigWithStep(string stepName) => $$"""
             const std = @import("std");
@@ -64,18 +64,21 @@ namespace ZigVS.Tests.Infrastructure
         {
             TestProject project = TestProject.Create(projectFolder);
             project.WriteBuildZig(buildZig);
-            foreach (FolderModeConfiguration configuration in new[] { Debug, ReleaseFast })
+            foreach (FolderModeConfiguration configuration in new[] { Debug, Fast })
             {
                 project.CreateOutputFile(configuration, "game.exe");
                 project.CreateOutputFile(configuration, "game.pdb");
-                project.CreateEmptyFile(StaleCacheFile(project, configuration));
             }
 
+            project.CreateEmptyFile(StaleCacheFile(project));
             return project;
         }
 
-        internal static string StaleCacheFile(TestProject project, FolderModeConfiguration configuration) =>
-            Path.Combine(project.IntermediateDirectory(configuration), "o", "0123456789abcdef0123456789abcdef", "game.obj");
+        internal static string StaleCacheFile(TestProject project) =>
+            Path.Combine(project.IntermediateDirectory, "o", "0123456789abcdef0123456789abcdef", "game.obj");
+
+        internal static string CacheFileOfOlderVersion(TestProject project, FolderModeConfiguration configuration) =>
+            Path.Combine(project.IntermediateDirectory, configuration.DirectoryName, "o", "0123456789abcdef0123456789abcdef", "game.obj");
 
         internal static FolderModeCleanCommandRequest Request(TestProject project, string configuredStep, string buildStep = "", FolderModeConfiguration? configuration = null)
         {
@@ -84,7 +87,7 @@ namespace ZigVS.Tests.Infrastructure
             {
                 ZigExePath = Zig.ExePath,
                 Configuration = requested,
-                IntermediateDirectory = project.IntermediateDirectory(requested),
+                IntermediateDirectory = project.IntermediateDirectory,
                 OutputDirectory = project.OutputDirectory(requested),
                 ConfiguredStep = configuredStep,
                 BuildStep = buildStep
@@ -109,7 +112,7 @@ namespace ZigVS.Tests.Infrastructure
             }
             finally
             {
-                string cleanCache = FolderModeScript.ProjectCleanCacheDirectory(project.IntermediateDirectory(Debug));
+                string cleanCache = FolderModeScript.ProjectCleanCacheDirectory(project.IntermediateDirectory);
                 try
                 {
                     if (Directory.Exists(cleanCache))

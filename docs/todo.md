@@ -68,12 +68,32 @@ landed one line too high. Still to check: Clean removes the entries.
 
 ### Keep the capturer in step with zig releases (recurring)
 
-The capturer (`ZigVS/CoreCompatibility/Build/OutputNameCapturerCode.cs`) rebuilds `std.Build.Graph`
-the way zig's `lib/compiler/build_runner.zig` does. That setup changes between zig releases (it did
-for 0.16: `std.Io`, `process.Init`). For each new zig version: compare with `build_runner.zig`,
-update the capturer and `OutputNameCapturerCode.TargetZigVersion`, run the `Integration` tests.
-Until then, users can edit it under *Tools > Options > ZigVS > Folder Mode > Output name capturer*;
-failure messages name the zig version the capturer was written for.
+ZigVS supports one zig version, the current release (`OutputNameCapturerCode.TargetZigVersion`,
+now 0.17.1); older versions are dropped, not kept alongside. The capturer
+(`ZigVS/CoreCompatibility/Build/OutputNameCapturerCode.cs`) is a zig program run with `zig run`. It
+reads the `std.Build.Configuration` that `zig build --print-configuration-path` writes and resolves
+the install path the way `lib/compiler/Maker.zig` (`deployed_paths`) and
+`lib/compiler/Maker/Step/InstallArtifact.zig` do. That layout changes between zig releases (0.17
+replaced `--build-runner` with the configurer/maker split).
+
+For each new zig version:
+
+- Put it on PATH and run the `Integration` tests; fix the capturer against the files named above
+  and set `TargetZigVersion` (it is also the text of the build configuration box and of the
+  failure message).
+- Compare the failure lines `ZigDiagnosticParser` skips (`error: the following build command exited
+  with code N:`, `error: N compilation errors`, `error: process exited with code N`) and the
+  `failed command: cd <dir> && …` line with real output.
+- Update the versions in `ToolchainInstallerWindowControl` (zig 0.17.1, ZLS 0.17.0) and the
+  fallback URL in `ToolchainInstaller.FindZigUrl`.
+- 0.18 removes the optimize names `Debug`, `ReleaseSafe`, `ReleaseFast`, `ReleaseSmall` (0.17 still
+  accepts them for `-Doptimize`, `std.builtin.Optimize.fromString`). Folder mode already uses
+  `debug`, `safe`, `fast`, `small`; a `Configurations.xml` saved with the former names is read as
+  the new ones (`FolderModeConfigurationSet.CanonicalOptimizeMode`). Project mode (`.zigproj`
+  templates, `ZigOptimize`) still uses `Debug` and `ReleaseFast`.
+
+Users can edit the capturer under *Tools > Options > ZigVS > Folder Mode > Output name capturer*;
+failure messages name the zig version it was written for.
 
 ### Check in VS
 
@@ -88,6 +108,16 @@ Implemented, but only VS shows whether it works:
   `exe.subsystem` gets a console window (zig's `Step.Compile.subsystem` is null unless set; the
   compiler then picks it).
 - The `app` project, whose `clean` step may delete all of `.zig-cache`, cleans and rebuilds.
+- The build configuration box (it showed only `Zig`) shows `Zig 0.17.1` after the folder is
+  re-indexed (file scanner version 5.0), also in a folder that had `Zig` selected. Build, Rebuild
+  and Clean still run once.
+- F5 with zig 0.17.1: the exe is found by the capturer (no fallback message in the *Output* window).
+- A compile error with zig 0.17.1 gives one Error List entry, with no extra entry for
+  `the following build command exited with code 1`.
+- Fork identity (new extension ID `ZigVS.B07CA792-…`, publisher Filip Schramka): with the original
+  ZigVS uninstalled, the `.vsix` installs and shows as *ZigVS (fschramka fork)* in *Manage
+  Extensions*; *Extensions > ZigVS* has *Issues Page* (opens the fork's issues) and no *Rating and
+  Review Page*.
 
 ---
 
@@ -95,15 +125,16 @@ Implemented, but only VS shows whether it works:
 
 1. `LaunchDebugTargetProvider` asks `FolderModeBuildArtifactResolver` for the exe.
 2. `OutputNameCapturer` writes the capturer (option *Output name capturer*, stored as
-   `BuildInfoRunner`) to `.zig-cache\<config>\ZigVSBuildInfoRunner.zig` and runs
-   `zig build --build-file "<build.zig>" --build-runner "<capturer>" -Dtarget=… -Doptimize=…
-   --cache-dir "…" --prefix-exe-dir "…"` in the project folder, with the same arguments as Build.
-   zig compiles `build.zig` in place, with its imports and `build.zig.zon` dependencies, and runs
-   the capturer instead of its standard build runner.
-3. The capturer runs `build()` and prints the installed path of the exe to debug (the one named in
-   the option *Debug artifact*, otherwise the one the `run` step runs, otherwise the first installed
-   exe/test) as the last line of stdout. Missing lazy
-   dependencies are reported to zig, which fetches them and runs the capturer again.
+   `OutputNameCapturer`) to `.zig-cache\ZigVSBuildInfoRunner.zig` and runs
+   `zig run "<capturer>" --cache-dir "…" -- "<zig.exe>" --build-file "<build.zig>" -Dtarget=…
+   -Doptimize=… --cache-dir "…" --prefix-exe-dir "…"` in the project folder; the arguments after
+   `<zig.exe>` are those of Build.
+3. The capturer runs `zig build --print-configuration-path` with these arguments. zig compiles
+   `build.zig` in place, with its imports and `build.zig.zon` dependencies, runs `build()`, fetches
+   missing lazy dependencies and prints the path of the serialized configuration; nothing is built
+   or installed. The capturer loads that file (`std.Build.Configuration`) and prints the installed
+   path of the exe to debug (the one named in the option *Debug artifact*, otherwise the one the
+   `run` step runs, otherwise the first installed exe/test) as the last line of stdout.
 4. `LaunchDebugTarget` returns at once; this all runs on the thread pool, and the debugger is started
    on the UI thread. The program's stdout/stderr go to its console window unless the option
    *Redirect stdout to Output window* is set.
@@ -116,9 +147,12 @@ Nothing is cached; zig caches the compiled capturer itself.
 
 Option *Clean* empty (default), or `uninstall` (the old default, which panics in zig 0.16): if
 `zig build -l` lists a `clean` step, run `zig build clean`; otherwise delete `zig-out\<config>` and
-`.zig-cache\<config>` (retried while files are in use, long paths supported, fails with the folder
-name if something stays). Any other value is run as `zig build <value>`. The project's own `clean`
-step runs with a cache folder in `%TEMP%\ZigVS\clean-cache`, so it may delete all of `.zig-cache`
+all of `.zig-cache` (retried while files are in use, long paths supported, fails with the folder
+name if something stays). `.zig-cache` is one cache for all configurations and for `zig build` on
+the command line (`FolderModeDirectories.Intermediate`: `<project>\<option Intermediate Directory
+Name>`; an empty name, or one that names the project folder or a parent of it, falls back to
+`.zig-cache`, so Clean cannot delete the project). Any other value is run as `zig build <value>`.
+The project's own `clean` step runs with a cache folder in `%TEMP%\ZigVS\clean-cache`, so it may delete all of `.zig-cache`
 (Windows does not delete the running build runner). *Rebuild* runs Clean and then
 `zig build <option Build>` in one command; the build only starts when Clean succeeded.
 Implemented in `FolderModeCleanCommand`, `FolderModeRebuildCommand` and `FolderModeScript` as
@@ -154,13 +188,17 @@ Worth another look if zig's `zig build` passes its progress node on to the build
 Regression tests: project `ZigVS.Tests` (MSTest). Category `Integration` runs zig.exe from PATH
 (inconclusive without it); category `Network` also needs internet access.
 
+Rows that say how the capturer ran `build()` (runner, `@dependencies`, `runBuild`, exit code 3)
+describe the zig 0.16 build runner. Since zig 0.17 zig runs `build()` itself and the capturer only
+reads the result; the tests named there cover the same cases with zig 0.17.1.
+
 | Problem | Fix | Tests |
 |---|---|---|
-| `build.zig` that imports files relative to itself failed to compile (the capturer was a copy of `build.zig` in `.zig-cache`) | capturer runs as `--build-runner`; zig compiles `build.zig` in place | `RelativeImportInBuildZig_ExeIsFound`; confirmed in VS |
+| `build.zig` that imports files relative to itself failed to compile (the capturer was a copy of `build.zig` in `.zig-cache`) | zig compiles `build.zig` in place; the capturer never copies it | `RelativeImportInBuildZig_ExeIsFound`; confirmed in VS |
 | `b.dependency(...)` / packages from `build.zig.zon` didn't compile | runner exposes `@dependencies` | `BuildZigUsesZonDependency_ExeIsFound` |
 | lazy dependencies that were never fetched: nothing installed, wrong exe | runner reports them to zig like the standard runner (exit code 3) | `LazyDependencyNotDownloadedYet_IsFetchedAndExeIsFound` |
-| build root was `.zig-cache\<config>`; files next to `build.zig` not found | real build root from `zig build` | `BuildZigReadsFileNextToIt_ExeIsFound` |
-| `b.install_path`, `b.exe_dir` … were undefined during `build()` | runner calls `resolveInstallPrefix` | `BuildZigReadsInstallDirectories_ExeIsFound` |
+| build root was the cache folder; files next to `build.zig` not found | real build root from `zig build` | `BuildZigReadsFileNextToIt_ExeIsFound` |
+| `b.install_path`, `b.exe_dir` … were undefined during `build()` | gone with zig 0.17: `build()` no longer knows the install paths | – |
 | target and optimize mode of the configuration not passed | same arguments as Build | `OptimizeModeOfConfigurationIsPassed_ExeIsFound`, `TargetOfConfigurationIsPassed_LinuxExeWithoutExtensionIsFound` |
 | `pub fn build(b) !void` didn't compile | `b.runBuild(root)` | `BuildFunctionReturnsErrorUnion_ExeIsFound` |
 | only the file name was returned; exes outside `zig-out\<config>` not found | capturer prints the full installed path | `ExeInstalledToCustomDirectory_ExeIsFound`, `CapturerReturnsFullPath_ThatFileIsFound` |
@@ -173,15 +211,20 @@ Regression tests: project `ZigVS.Tests` (MSTest). Category `Integration` runs zi
 | no timeout | timeout, process tree killed | `ProcessExceedsTimeout_IsStoppedAndReportsTimeout` |
 | capture blocked its caller | `CaptureAsync` | `CaptureAsync_DoesNotBlockTheCallerWhileZigRuns` |
 | errors swallowed, fallback to the folder name silent | errors reported; fallback announced with the reason | `ExceptionDuringCapture_IsReportedInResultAndOutput`, `CapturerFails_FallbackIsAnnouncedWithTheReason`, `CapturerFailsAndFallbackIsMissing_ResultSaysTheCapturerFailed` |
-| `.zig-cache\<config>` missing before the first build | created before writing | `IntermediateDirectoryDoesNotExistYet_ExeIsFound` |
-| anything `build()` printed to stdout became part of the name | last non-empty line | `BuildZigPrintsToStdout_ExeIsFound`, `BuildZigPrintsToStdout_LastLineIsTheAnswer` |
+| `.zig-cache` missing before the first build | created before writing | `IntermediateDirectoryDoesNotExistYet_ExeIsFound` |
+| anything `build()` printed to stdout became part of the name | last non-empty line (with zig 0.17 `zig build` itself fails when `build()` writes to stdout) | `BuildZigPrintsToStdout_LastLineIsTheAnswer` |
 | typo "bold output file name"; no hint about the zig version | message fixed; names the capturer's zig version | `CapturerFails_MessageSpellsBuildOutputFileNameCorrectly`, `CapturerFails_MessageNamesZigVersionTheCapturerIsWrittenFor` |
 | several exes: always the first one | prefer the exe behind the `run` step | `SeveralExes_ExeBehindRunStepIsFound` |
-| Clean ran `zig build uninstall`, which panics in zig 0.16 | automatic Clean (see above) | `ProjectWithoutCleanStep_ConfigurationFoldersAreDeleted`, `ProjectWithCleanStep_ProjectCleanStepRuns`, `CleanOptionNamesAStep_ThatStepRuns` |
-| Clean: files in use, long paths, special characters in paths | retries and a check afterwards, `\\?\` paths, encoded script | `FileInUse_CleanFailsAndNamesTheFolder`, `PathsLongerThanMaxPath_AreDeleted`, `ProjectPathWithSpacesAndSpecialCharacters_ConfigurationFoldersAreDeleted` |
+| Clean ran `zig build uninstall`, which panics in zig 0.16 | automatic Clean (see above) | `ProjectWithoutCleanStep_OutputOfConfigurationAndSharedCacheAreDeleted`, `ProjectWithCleanStep_ProjectCleanStepRuns`, `CleanOptionNamesAStep_ThatStepRuns` |
+| Clean: files in use, long paths, special characters in paths | retries and a check afterwards, `\\?\` paths, encoded script | `FileInUse_CleanFailsAndNamesTheFolder`, `PathsLongerThanMaxPath_AreDeleted`, `ProjectPathWithSpacesAndSpecialCharacters_OutputOfConfigurationAndSharedCacheAreDeleted` |
 | F5 could block the UI thread while zig ran | `LaunchDebugTarget` starts the launch in the background (check in VS) | `CaptureAsync_DoesNotBlockTheCallerWhileZigRuns` |
 | several exes: no way to choose | option *Debug artifact* (environment variable `ZIGVS_DEBUG_ARTIFACT` for the capturer) | `SeveralExes_DebugArtifactOptionNamesOne_ThatExeIsFound`, `SeveralExes_DebugArtifactOptionNamesUnknownArtifact_ExeBehindRunStepIsFound`, `DebugArtifactName_IsPassedToZigInTheEnvironment`, `NoDebugArtifactName_EnvironmentVariableIsNotSet`, `EnvironmentVariables_ReachTheProcess` |
 | console window stayed empty on F5; output went to the Output window | `fSendStdoutToOutputWindow` from the new option *Redirect stdout to Output window* (default off) | – (check in VS) |
 | no Rebuild in folder mode | `FolderModeRebuildCommand`, Rebuild context type enabled | `ProjectWithoutCleanStep_StaleFilesAreDeletedAndExeIsBuilt`, `ProjectWithCleanStep_CleanStepRunsThenExeIsBuilt`, `CleanOptionNamesAStep_ThatStepRunsThenExeIsBuilt`, `BuildOptionNamesAStep_ThatStepRunsAfterClean`, `CleanFails_BuildDoesNotRun` |
 | a project's `clean` step that deletes all of `.zig-cache` hit the running build runner | that step runs with a cache folder outside the project | `ProjectCleanStepDeletesAllOfZigCache_Succeeds` |
 | shared folders not documented | README, "Folder mode: Build, Rebuild and Clean" | – |
+| VS built into `.zig-cache\<config>`: a second full cache next to the one of `zig build` on the command line, nothing reused | one cache `.zig-cache` for all configurations and the command line; the automatic Clean deletes all of it | `DebugAndFastBuilds_UseOneCacheFolderWithoutConfigurationFolders`, `BuildInVisualStudioAndOnCommandLine_SecondBuildCompilesNothing`, `CacheFoldersPerConfigurationFromOlderVersion_AreDeleted`, `NameThatIsEmptyOrNamesTheProjectFolderOrAParentOfIt_DefaultIsUsed` |
+| zig 0.17 has no `--build-runner`; the capturer failed with "unrecognized argument" | capturer rewritten for zig 0.17.1 (`zig run` + `--print-configuration-path`); zig 0.16 dropped; the build configuration box shows `Zig 0.17.1` | `Capture_RunsTheCapturerWithZigRunAndPassesZigExeAndBuildArguments`; all `OutputNameCaptureIntegrationTests` |
+| zig 0.17 words its failure summary differently; it became an Error List entry | `ZigDiagnosticParser` skips the 0.17 lines | `OtherLines_AreNotDiagnostics`, `ErrorFromSubBuild_FileIsInTheSubBuildFolder` |
+| Toolchain installer offered zig 0.16.0 / ZLS 0.16.0 | zig 0.17.1 / ZLS 0.17.0 | – |
+| folder mode configurations had the optimize names zig 0.17 deprecates (`Debug`, `ReleaseSafe`, `ReleaseFast`, `ReleaseSmall`) | renamed to `debug`, `safe`, `fast`, `small`; saved files with the former names are read as the new ones; output folders are `zig-out\<platform>-fast` etc. | `FileSavedWithFormerOptimizeNames_IsLoadedWithTheNewNames`, `SavedConfigurations_AreLoadedBackUnchanged`, `UnknownOptimizeModesAndInvalidPlatforms_AreDropped` |

@@ -20,7 +20,7 @@ namespace ZigVS.Tests.OutputNameCapture
         {
             TestProject project = TestProject.Create(projectFolder);
             project.WriteBuildZig(BuildZig.SingleExe("game"));
-            project.CreateIntermediateDirectory(TestProject.Debug);
+            project.CreateIntermediateDirectory();
             string zigExe = project.CreateEmptyFile(Path.Combine(project.Directory, "toolchain", "zig.exe"));
             return (project, zigExe);
         }
@@ -39,7 +39,7 @@ namespace ZigVS.Tests.OutputNameCapture
             {
                 int runs = 0;
                 var runner = new FakeProcessRunner(request => ++runs == 1
-                    ? Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe")
+                    ? Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-debug\game.exe")
                     : Exit(1, stderr: "error: unable to load 'common.zig': FileNotFound"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
 
@@ -71,6 +71,39 @@ namespace ZigVS.Tests.OutputNameCapture
                     arguments.Any(a => a.StartsWith(request.IntermediateDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)),
                     "No argument contains the capturer file in the intermediate directory as a whole. Arguments zig receives:" +
                     Environment.NewLine + string.Join(Environment.NewLine, arguments.Select(a => "  [" + a + "]")));
+            }
+        }
+
+        [TestMethod]
+        public async Task Capture_RunsTheCapturerWithZigRunAndPassesZigExeAndBuildArgumentsAsync()
+        {
+            (TestProject project, string zigExe) = CreateProject();
+            using (project)
+            {
+                var runner = new FakeProcessRunner(request => Exit(1));
+                var capturer = new OutputNameCapturer(runner, new RecordingOutput());
+                OutputNameCaptureRequest request = project.CaptureRequest(TestProject.Debug, zigExe);
+
+                await RunCaptureAsync(capturer, request);
+
+                string capturerFile = Path.Combine(request.IntermediateDirectory, OutputNameCapturer.RunnerFileName);
+                Assert.AreEqual(OutputNameCapturerCode.Default, File.ReadAllText(capturerFile), "The capturer file does not hold the capturer.");
+                string[] arguments = WindowsCommandLine.Split(runner.RequestsFor(zigExe).Single().Arguments);
+                CollectionAssert.AreEqual(
+                    new[]
+                    {
+                        "run", capturerFile,
+                        "--cache-dir", request.IntermediateDirectory,
+                        "--",
+                        zigExe,
+                        "--build-file", request.BuildFilePath,
+                        "-Dtarget=x86_64-windows",
+                        "-Doptimize=debug",
+                        "--cache-dir", request.IntermediateDirectory,
+                        "--prefix-exe-dir", request.OutputDirectory
+                    },
+                    arguments,
+                    "Arguments zig receives: [" + string.Join("] [", arguments) + "]");
             }
         }
 
@@ -127,7 +160,7 @@ namespace ZigVS.Tests.OutputNameCapture
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                const string exePath = @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe";
+                const string exePath = @"C:\Dev\Game\zig-out\x86_64-windows-debug\game.exe";
                 var runner = new FakeProcessRunner(request => Exit(0, stdout: "using vendored SDK\r\n" + exePath + "\r\n\r\n"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
 
@@ -144,7 +177,7 @@ namespace ZigVS.Tests.OutputNameCapture
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\level-editor.exe"));
+                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-debug\level-editor.exe"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
                 OutputNameCaptureRequest request = project.CaptureRequest(TestProject.Debug, zigExe);
                 request.DebugArtifactName = " level-editor ";
@@ -164,7 +197,7 @@ namespace ZigVS.Tests.OutputNameCapture
             (TestProject project, string zigExe) = CreateProject();
             using (project)
             {
-                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-Debug\game.exe"));
+                var runner = new FakeProcessRunner(request => Exit(0, stdout: @"C:\Dev\Game\zig-out\x86_64-windows-debug\game.exe"));
                 var capturer = new OutputNameCapturer(runner, new RecordingOutput());
 
                 await RunCaptureAsync(capturer, project.CaptureRequest(TestProject.Debug, zigExe));
@@ -206,7 +239,7 @@ namespace ZigVS.Tests.OutputNameCapture
         {
             RecordingOutput output = await CaptureWithCompileErrorAsync();
 
-            TestAssert.Contains(output.Text, "0.16.0");
+            TestAssert.Contains(output.Text, "0.17.1");
         }
     }
 }

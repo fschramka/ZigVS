@@ -127,7 +127,6 @@ namespace ZigVS
             _ = Command.ValidateEnvironmentCommand.InitializeAsync();
             _ = Command.HelpCommand.InitializeAsync();
             _ = Command.QAndACommand.InitializeAsync();
-            _ = Command.RatingAndReviewCommand.InitializeAsync();
             _ = Command.OpenRepositoryCommand.InitializeAsync();
             _ = Command.PasteJSONAsStructCommand.InitializeAsync();
             _ = Command.GenerateTestSkeletonCommand.InitializeAsync();

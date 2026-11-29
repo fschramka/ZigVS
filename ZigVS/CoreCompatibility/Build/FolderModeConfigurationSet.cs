@@ -9,7 +9,14 @@ namespace ZigVS.CoreCompatibility.Build
 
     internal sealed class FolderModeConfigurationSet
     {
-        internal static readonly IReadOnlyList<string> OptimizeModes = new[] { "Debug", "ReleaseSafe", "ReleaseFast", "ReleaseSmall" };
+        internal static readonly IReadOnlyList<string> OptimizeModes = new[] { "debug", "safe", "fast", "small" };
+
+        static readonly Dictionary<string, string> s_FormerOptimizeModes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["ReleaseSafe"] = "safe",
+            ["ReleaseFast"] = "fast",
+            ["ReleaseSmall"] = "small"
+        };
 
         const string c_RootElement = "ZigVSConfigurations";
         const string c_ConfigurationElement = "Configuration";
@@ -21,7 +28,7 @@ namespace ZigVS.CoreCompatibility.Build
         static readonly char[] s_InvalidPlatformCharacters = { ' ', '\t', '\r', '\n', ';', ',', '|', '"' };
 
         internal static readonly FolderModeConfigurationSet Default = FromLists(
-            "Debug ReleaseFast",
+            "debug fast",
             "x86_64-windows aarch64-windows x86_64-linux aarch64-linux wasm32-wasi");
 
         internal FolderModeConfigurationSet(
@@ -64,6 +71,11 @@ namespace ZigVS.CoreCompatibility.Build
         internal static string? CanonicalOptimizeMode(string? optimize)
         {
             string trimmed = (optimize ?? string.Empty).Trim();
+            if (s_FormerOptimizeModes.TryGetValue(trimmed, out string renamed))
+            {
+                trimmed = renamed;
+            }
+
             return OptimizeModes.FirstOrDefault(m => string.Equals(m, trimmed, StringComparison.OrdinalIgnoreCase));
         }
 

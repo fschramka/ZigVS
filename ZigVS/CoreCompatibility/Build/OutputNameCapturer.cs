@@ -45,16 +45,15 @@ namespace ZigVS.CoreCompatibility.Build
                 string runnerPath = Path.Combine(request.IntermediateDirectory, RunnerFileName);
                 File.WriteAllText(runnerPath, request.CapturerCode);
 
-                string arguments =
-                    "build" +
-                    " --build-file " + CommandLine.Quote(request.BuildFilePath) +
-                    " --build-runner " + CommandLine.Quote(runnerPath) +
-                    " " + FolderModeBuildArguments.ConfigurationArguments(request.Configuration, request.IntermediateDirectory, request.OutputDirectory);
-
                 var processRequest = new ProcessRunRequest
                 {
                     FileName = request.ZigExePath,
-                    Arguments = arguments,
+                    Arguments =
+                        "run " + CommandLine.Quote(runnerPath) +
+                        " --cache-dir " + CommandLine.Quote(request.IntermediateDirectory) +
+                        " -- " + CommandLine.Quote(request.ZigExePath) +
+                        " --build-file " + CommandLine.Quote(request.BuildFilePath) +
+                        " " + FolderModeBuildArguments.ConfigurationArguments(request.Configuration, request.IntermediateDirectory, request.OutputDirectory),
                     WorkingDirectory = Path.GetDirectoryName(request.BuildFilePath),
                     Timeout = request.Timeout
                 };
@@ -67,12 +66,12 @@ namespace ZigVS.CoreCompatibility.Build
 
                 if (run.TimedOut)
                 {
-                    return Fail($"zig build did not finish within {request.Timeout.TotalSeconds:0} s and was stopped (is it downloading a package?).", run.StandardError);
+                    return Fail($"The output name capturer did not finish within {request.Timeout.TotalSeconds:0} s and was stopped (is zig downloading a package?).", run.StandardError);
                 }
 
                 if (run.ExitCode != 0)
                 {
-                    return Fail($"zig build exited with code {run.ExitCode}.", run.StandardError);
+                    return Fail($"The output name capturer exited with code {run.ExitCode}.", run.StandardError);
                 }
 
                 string value = LastNonEmptyLine(run.StandardOutput);

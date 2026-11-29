@@ -65,7 +65,7 @@ namespace ZigVS
 
         [Category("2) Command")]
         [DisplayName("Clean")]
-        [Description("Step that Build > Clean runs (zig build <step>). Empty = automatic: run the 'clean' step of build.zig if it has one, otherwise delete zig-out\\<configuration> and .zig-cache\\<configuration>. 'uninstall' (the old default) also means automatic.")]
+        [Description("Step that Build > Clean runs (zig build <step>). Empty = automatic: run the 'clean' step of build.zig if it has one, otherwise delete zig-out\\<platform>-<configuration> and the whole intermediate directory (.zig-cache), which all configurations share. 'uninstall' (the old default) also means automatic.")]
         [DefaultValue("")]
         public string BuildCommand_clean { get; set; } = "";
 
@@ -77,7 +77,7 @@ namespace ZigVS
 
         [Category("3) Directory")]
         [DisplayName("Intermediate Directory Name")]
-        [Description("Intermediate Directory Name.")]
+        [Description("Name of zig's cache folder in the project folder, passed as --cache-dir and shared by all configurations. With the default .zig-cache, Visual Studio and 'zig build' on the command line use the same cache. The automatic Clean deletes this folder.")]
         [DefaultValue("int")]
         public string IntermediateDirectoryName { get; set; } = ".zig-cache";
 
@@ -141,9 +141,9 @@ namespace ZigVS
 
         [Category("5) Debug")]
         [DisplayName("Output name capturer")]
-        [Description("Complete build runner that ZigVS runs with 'zig build --build-runner' to find the executable to debug. It runs build() and prints the installed path of the executable as the last line of stdout. Written for zig " + CoreCompatibility.Build.OutputNameCapturerCode.TargetZigVersion + ".")]
+        [Description("Complete zig program that ZigVS runs with 'zig run' to find the executable to debug. It runs 'zig build --print-configuration-path' with the arguments of the build, reads that configuration and prints the installed path of the executable as the last line of stdout. Written for zig " + CoreCompatibility.Build.OutputNameCapturerCode.TargetZigVersion + ".")]
         [DefaultValue(CoreCompatibility.Build.OutputNameCapturerCode.Default)]
-        public string BuildInfoRunner { get; set; } = CoreCompatibility.Build.OutputNameCapturerCode.Default;
+        public string OutputNameCapturer { get; set; } = CoreCompatibility.Build.OutputNameCapturerCode.Default;
     }
 
     public enum DebugEngine

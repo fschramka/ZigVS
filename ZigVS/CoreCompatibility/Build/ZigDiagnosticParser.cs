@@ -15,7 +15,7 @@ namespace ZigVS.CoreCompatibility.Build
             RegexOptions.Compiled);
 
         static readonly Regex s_BuildSummaryRegex = new Regex(
-            @"^(the following build command failed with exit code \d+:|\d+ compilation errors?|process exited with error code \d+)$",
+            @"^(the following build command exited with code \d+:|\d+ compilation errors?|process exited with code \d+)$",
             RegexOptions.Compiled);
 
         static readonly Regex s_CommandDirectoryRegex = new Regex(

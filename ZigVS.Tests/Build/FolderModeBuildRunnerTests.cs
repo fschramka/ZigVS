@@ -205,21 +205,29 @@ namespace ZigVS.Tests.Build
             using (TestProject solution = TestProject.Create("solution"))
             {
                 string appMain = solution.WriteFile("app/src/main.zig", TestProject.MainZig);
-                string appDirectory = Path.Combine(solution.Directory, "app");
                 var runner = new FolderModeBuildRunner(
                     new FakeProcessRunner(request =>
                     {
                         request.OutputLine?.Invoke("install");
                         request.OutputLine?.Invoke("+- install app");
-                        request.OutputLine?.Invoke("   +- compile exe app Debug x86_64-windows-msvc 1 errors");
+                        request.OutputLine?.Invoke("   +- compile exe app debug native 1 errors");
                         request.OutputLine?.Invoke(@"src\main.zig:65:18: error: expected ';' after statement");
                         request.OutputLine?.Invoke("    try app.run()");
                         request.OutputLine?.Invoke("                 ^");
                         request.OutputLine?.Invoke("error: 1 compilation errors");
-                        request.OutputLine?.Invoke($@"failed command: ""C:\zig\zig.exe"" build-exe -ODebug ""-Mroot={appMain}""");
+                        request.OutputLine?.Invoke(@"failed command: ""C:\\zig\\zig.exe"" build-exe -Odebug ""-Mroot=src\\main.zig"" --cache-dir .zig-cache --global-cache-dir ""C:\\Users\\Dev\\AppData\\Local\\zig"" --build-root . --name app --zig-lib-dir ""C:\\zig\\lib\\"" --listen=-");
                         request.OutputLine?.Invoke("");
-                        request.OutputLine?.Invoke("error: process exited with error code 1");
-                        request.OutputLine?.Invoke($@"failed command: cd {appDirectory} && ""C:\zig\zig.exe"" build install -Doptimize=Debug");
+                        request.OutputLine?.Invoke("Build Summary: 0/3 steps succeeded (1 failed)");
+                        request.OutputLine?.Invoke("install transitive failure");
+                        request.OutputLine?.Invoke("+- install app transitive failure");
+                        request.OutputLine?.Invoke("   +- compile exe app debug native 1 errors");
+                        request.OutputLine?.Invoke("");
+                        request.OutputLine?.Invoke("error: the following build command exited with code 1:");
+                        request.OutputLine?.Invoke(@"C:\Users\Dev\AppData\Local\zig\o\e88e4d1af1d5491ebbc155b9ac71410b\maker.exe build --zig-lib=C:\zig\lib --zig=C:\zig\zig.exe --global-cache=C:\Users\Dev\AppData\Local\zig --seed=0xa67eb4e0");
+                        request.OutputLine?.Invoke("install");
+                        request.OutputLine?.Invoke(@"+- run C:\zig\zig.exe failure");
+                        request.OutputLine?.Invoke("error: process exited with code 1");
+                        request.OutputLine?.Invoke(@"failed command: cd app && ""C:\\zig\\zig.exe"" build");
                         return Exit(1);
                     }),
                     new RecordingOutput(),
@@ -255,7 +263,7 @@ namespace ZigVS.Tests.Build
                         FileName = Zig.ExePath,
                         Arguments = FolderModeBuildArguments.Create(
                             TestProject.Debug,
-                            project.IntermediateDirectory(TestProject.Debug),
+                            project.IntermediateDirectory,
                             project.OutputDirectory(TestProject.Debug))
                     },
                     WorkingDirectory = project.Directory,
@@ -292,7 +300,7 @@ namespace ZigVS.Tests.Build
                         FileName = Zig.ExePath,
                         Arguments = FolderModeBuildArguments.Create(
                             TestProject.Debug,
-                            solution.IntermediateDirectory(TestProject.Debug),
+                            solution.IntermediateDirectory,
                             solution.OutputDirectory(TestProject.Debug))
                     },
                     WorkingDirectory = solution.Directory,
@@ -327,7 +335,7 @@ namespace ZigVS.Tests.Build
                         FileName = Zig.ExePath,
                         Arguments = FolderModeBuildArguments.Create(
                             TestProject.Debug,
-                            project.IntermediateDirectory(TestProject.Debug),
+                            project.IntermediateDirectory,
                             project.OutputDirectory(TestProject.Debug))
                     },
                     WorkingDirectory = project.Directory,

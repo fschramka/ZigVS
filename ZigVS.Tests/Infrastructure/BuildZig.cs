@@ -60,9 +60,7 @@ namespace ZigVS.Tests.Infrastructure
                 const run_cmd = b.addRunArtifact(exe);
                 run_step.dependOn(&run_cmd.step);
                 run_cmd.step.dependOn(b.getInstallStep());
-                if (b.args) |args| {
-                    run_cmd.addArgs(args);
-                }
+                run_cmd.addPassthruArgs();
                 const mod_tests = b.addTest(.{
                     .root_module = mod,
                 });
@@ -89,7 +87,7 @@ namespace ZigVS.Tests.Infrastructure
             .{
                 .name = .zigvs_fixture,
                 .version = "0.0.1",
-                .minimum_zig_version = "0.16.0",
+                .minimum_zig_version = "0.17.1",
                 .fingerprint = 0x653dfd377a0d882e,
                 .dependencies = .{
                     {{dependencies}}
@@ -103,7 +101,7 @@ namespace ZigVS.Tests.Infrastructure
             .{
                 .name = .zigvs_helper,
                 .version = "0.0.1",
-                .minimum_zig_version = "0.16.0",
+                .minimum_zig_version = "0.17.1",
                 .fingerprint = 0xef04772f25ff8e2a,
                 .paths = .{""},
             }

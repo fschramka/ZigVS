@@ -13,32 +13,45 @@ namespace ZigVS.Tests.Build
     public sealed class FolderModeCleanCommandTests
     {
         static readonly FolderModeConfiguration Debug = FolderModeCommands.Debug;
-        static readonly FolderModeConfiguration ReleaseFast = FolderModeCommands.ReleaseFast;
+        static readonly FolderModeConfiguration Fast = FolderModeCommands.Fast;
 
         static Task<ProcessRunResult> RunCleanAsync(TestProject project, string configuredStep) =>
             FolderModeCommands.RunAsync(project, FolderModeCleanCommand.Create(FolderModeCommands.Request(project, configuredStep)), "Clean");
 
         static string Describe(ProcessRunResult result) => FolderModeCommands.Describe(result);
 
-        static void AssertDebugCleanedReleaseKept(TestProject project, ProcessRunResult result)
+        static void AssertDebugOutputAndSharedCacheDeleted(TestProject project, ProcessRunResult result)
         {
             Assert.AreEqual(0, result.ExitCode, "Clean failed." + Describe(result));
             Assert.IsFalse(Directory.Exists(project.OutputDirectory(Debug)), "zig-out of Debug is still there." + Describe(result));
-            Assert.IsFalse(Directory.Exists(project.IntermediateDirectory(Debug)), ".zig-cache of Debug is still there." + Describe(result));
-            Assert.IsTrue(File.Exists(Path.Combine(project.OutputDirectory(ReleaseFast), "game.exe")), "Clean of Debug removed ReleaseFast output.");
-            Assert.IsTrue(Directory.Exists(project.IntermediateDirectory(ReleaseFast)), "Clean of Debug removed the ReleaseFast cache.");
+            Assert.IsFalse(Directory.Exists(project.IntermediateDirectory), ".zig-cache is still there." + Describe(result));
+            Assert.IsTrue(File.Exists(Path.Combine(project.OutputDirectory(Fast), "game.exe")), "Clean of Debug removed the output of fast.");
         }
 
         [DataTestMethod]
         [DataRow("uninstall")]
         [DataRow("")]
-        public async Task ProjectWithoutCleanStep_ConfigurationFoldersAreDeletedAsync(string configuredStep)
+        public async Task ProjectWithoutCleanStep_OutputOfConfigurationAndSharedCacheAreDeletedAsync(string configuredStep)
         {
             using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game")))
             {
                 ProcessRunResult result = await RunCleanAsync(project, configuredStep);
 
-                AssertDebugCleanedReleaseKept(project, result);
+                AssertDebugOutputAndSharedCacheDeleted(project, result);
+            }
+        }
+
+        [TestMethod]
+        public async Task CacheFoldersPerConfigurationFromOlderVersion_AreDeletedAsync()
+        {
+            using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game")))
+            {
+                project.CreateEmptyFile(FolderModeCommands.CacheFileOfOlderVersion(project, Debug));
+                project.CreateEmptyFile(FolderModeCommands.CacheFileOfOlderVersion(project, Fast));
+
+                ProcessRunResult result = await RunCleanAsync(project, "");
+
+                AssertDebugOutputAndSharedCacheDeleted(project, result);
             }
         }
 
@@ -64,7 +77,7 @@ namespace ZigVS.Tests.Build
                 ProcessRunResult result = await RunCleanAsync(project, "");
 
                 Assert.AreEqual(0, result.ExitCode, "Clean failed." + Describe(result));
-                Assert.IsFalse(Directory.Exists(Path.Combine(project.Directory, TestProject.IntermediateDirectoryName)),
+                Assert.IsFalse(Directory.Exists(project.IntermediateDirectory),
                     ".zig-cache is still there (the running build runner could not be deleted?)." + Describe(result));
             }
         }
@@ -82,13 +95,13 @@ namespace ZigVS.Tests.Build
         }
 
         [TestMethod]
-        public async Task ProjectPathWithSpacesAndSpecialCharacters_ConfigurationFoldersAreDeletedAsync()
+        public async Task ProjectPathWithSpacesAndSpecialCharacters_OutputOfConfigurationAndSharedCacheAreDeletedAsync()
         {
             using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game"), @"R&D (Clean) 100% done!\my game"))
             {
                 ProcessRunResult result = await RunCleanAsync(project, "");
 
-                AssertDebugCleanedReleaseKept(project, result);
+                AssertDebugOutputAndSharedCacheDeleted(project, result);
             }
         }
 
@@ -112,7 +125,7 @@ namespace ZigVS.Tests.Build
         {
             using (TestProject project = FolderModeCommands.CreateBuiltProject(BuildZig.SingleExe("game")))
             {
-                string deep = project.IntermediateDirectory(Debug);
+                string deep = project.IntermediateDirectory;
                 while (deep.Length < 300)
                 {
                     deep = Path.Combine(deep, "0123456789abcdef0123456789abcdef");
@@ -130,7 +143,7 @@ namespace ZigVS.Tests.Build
 
                 ProcessRunResult result = await RunCleanAsync(project, "");
 
-                AssertDebugCleanedReleaseKept(project, result);
+                AssertDebugOutputAndSharedCacheDeleted(project, result);
             }
         }
     }

@@ -139,7 +139,7 @@ namespace ZigVS
                     string l_workspacePath = i_IWorkspace.Location;
                     FolderModeConfiguration l_Configuration = Build.GetActiveConfiguration(l_workspacePath);
 
-                    string l_intPath = Build.GetIntermediatePath(l_locationPath, l_Configuration);
+                    string l_intPath = Build.GetIntermediatePath(l_locationPath);
                     string l_outPath = Build.GetOutputPath(l_locationPath, l_Configuration);
 
                     var l_GeneralOptions = await GeneralOptions.GetLiveInstanceAsync();
@@ -181,7 +181,7 @@ namespace ZigVS
                         FallbackExecutableBaseName = Path.GetFileName(l_locationPath.TrimEnd(Path.DirectorySeparatorChar)),
                         ExecutableExtension = Parameter.c_windowsExecutableFileExtension,
                         ResolvedZigExePath = l_ZigProbe.ResolvedPath!,
-                        CapturerCode = l_FolderModeOptions.BuildInfoRunner,
+                        CapturerCode = l_FolderModeOptions.OutputNameCapturer,
                         DebugArtifactName = l_FolderModeOptions.DebugArtifactName
                     }, Common.ZigVSThreadHelper.ShutdownToken);
 

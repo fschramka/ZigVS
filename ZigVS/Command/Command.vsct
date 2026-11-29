@@ -134,14 +134,7 @@
             <Button guid="guidZigVSPackageCmdSet" id="QAndAId" priority="0x9040" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="SubMenuGroupId" />
                 <Strings>
-                    <ButtonText>Q and A Page</ButtonText>
-                </Strings>
-            </Button>
-
-            <Button guid="guidZigVSPackageCmdSet" id="RatingAndReviewId" priority="0x9050" type="Button">
-                <Parent guid="guidZigVSPackageCmdSet" id="SubMenuGroupId" />
-                <Strings>
-                    <ButtonText>Rating and Review Page</ButtonText>
+                    <ButtonText>Issues Page</ButtonText>
                 </Strings>
             </Button>
 
@@ -304,7 +297,6 @@
             <IDSymbol name="AddProjectDependencyId" value="0x2100" />
             <IDSymbol name="HelpId" value="0x3000" />
             <IDSymbol name="QAndAId" value="0x6000" />
-            <IDSymbol name="RatingAndReviewId" value="0x7000" />
             <IDSymbol name="GithubId" value="0x8000" />
             <IDSymbol name="PachageCreatorId" value="0x4000" />
             <IDSymbol name="ValidateEnvironmentId" value="0x5000" />

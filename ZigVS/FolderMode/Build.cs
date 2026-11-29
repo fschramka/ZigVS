@@ -96,7 +96,7 @@ namespace ZigVS
             {
                 ZigExePath = l_buildToolPath,
                 Configuration = i_Configuration,
-                IntermediateDirectory = GetIntermediatePath(i_workingDirectoryString, i_Configuration),
+                IntermediateDirectory = GetIntermediatePath(i_workingDirectoryString),
                 OutputDirectory = GetOutputPath(i_workingDirectoryString, i_Configuration),
                 ConfiguredStep = l_FolderModeOptions.BuildCommand_clean,
                 BuildStep = l_FolderModeOptions.BuildCommand_build,
@@ -113,22 +113,21 @@ namespace ZigVS
         {
             return FolderModeBuildArguments.Create(
                 i_Configuration,
-                GetIntermediatePath(i_workingDirectoryString, i_Configuration),
+                GetIntermediatePath(i_workingDirectoryString),
                 GetOutputPath(i_workingDirectoryString, i_Configuration),
                 i_commandString,
                 i_verbose);
         }
 
-        internal static string GetIntermediatePath(string i_workingDirectoryString, FolderModeConfiguration i_Configuration)
+        internal static string GetIntermediatePath(string i_workingDirectoryString)
         {
             string r_IntermediatePath = "";
             var l_FolderModeOptions = FolderModeOptions.GetLiveInstanceAsync().Result;
             if (l_FolderModeOptions != null)
             {
-                r_IntermediatePath = Path.Combine(
+                r_IntermediatePath = FolderModeDirectories.Intermediate(
                     i_workingDirectoryString,
-                    l_FolderModeOptions.IntermediateDirectoryName,
-                    i_Configuration.DirectoryName);
+                    l_FolderModeOptions.IntermediateDirectoryName);
             }
             return r_IntermediatePath;
         }

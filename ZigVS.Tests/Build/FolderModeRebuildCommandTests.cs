@@ -12,7 +12,7 @@ namespace ZigVS.Tests.Build
     public sealed class FolderModeRebuildCommandTests
     {
         static readonly FolderModeConfiguration Debug = FolderModeCommands.Debug;
-        static readonly FolderModeConfiguration ReleaseFast = FolderModeCommands.ReleaseFast;
+        static readonly FolderModeConfiguration Fast = FolderModeCommands.Fast;
 
         static Task<ProcessRunResult> RunRebuildAsync(TestProject project, string configuredCleanStep, string buildStep = "") =>
             FolderModeCommands.RunAsync(project, FolderModeRebuildCommand.Create(FolderModeCommands.Request(project, configuredCleanStep, buildStep)), "Rebuild");
@@ -60,9 +60,9 @@ namespace ZigVS.Tests.Build
                 ProcessRunResult result = await RunRebuildAsync(project, configuredCleanStep);
 
                 Assert.AreEqual(0, result.ExitCode, "Rebuild failed." + Describe(result));
-                Assert.IsFalse(File.Exists(FolderModeCommands.StaleCacheFile(project, Debug)), "Clean did not run: the old cache file is still there." + Describe(result));
+                Assert.IsFalse(File.Exists(FolderModeCommands.StaleCacheFile(project)), "Clean did not run: the old cache file is still there." + Describe(result));
                 AssertExeWasBuilt(project, result);
-                Assert.IsTrue(File.Exists(FolderModeCommands.StaleCacheFile(project, ReleaseFast)), "Rebuild of Debug touched the ReleaseFast cache.");
+                Assert.IsTrue(File.Exists(Path.Combine(project.OutputDirectory(Fast), "game.exe")), "Rebuild of Debug removed the output of fast.");
             }
         }
 
@@ -100,7 +100,7 @@ namespace ZigVS.Tests.Build
                 ProcessRunResult result = await RunRebuildAsync(project, "", buildStep: "package");
 
                 Assert.AreEqual(0, result.ExitCode, "Rebuild failed." + Describe(result));
-                Assert.IsFalse(File.Exists(FolderModeCommands.StaleCacheFile(project, Debug)), "Clean did not run." + Describe(result));
+                Assert.IsFalse(File.Exists(FolderModeCommands.StaleCacheFile(project)), "Clean did not run." + Describe(result));
                 Assert.IsTrue(File.Exists(Path.Combine(project.Directory, "package-ran.txt")), "The configured build step did not run." + Describe(result));
             }
         }

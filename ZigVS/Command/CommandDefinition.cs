@@ -69,7 +69,6 @@ namespace ZigVS.Command
             PackageCreator = 0x4000,
             ValidateEnvironment = 0x5000,
             QAndA = 0x6000,
-            RatingAndReview = 0x7000,
             OpenRepository = 0x8000,
 
             AddComment = 0xA000,

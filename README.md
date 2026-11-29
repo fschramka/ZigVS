@@ -1,4 +1,10 @@
-﻿# ZigVS
+﻿# ZigVS (fschramka fork)
+
+> **This is a fork of [ZigVS by LuckyStar Studio LLC](https://github.com/luckystar-studio/ZigVS).**
+> It is maintained by Filip Schramka and is not affiliated with, endorsed by or supported by LuckyStar Studio LLC.
+> It is not on the Visual Studio Marketplace; builds are on the [Releases page](https://github.com/fschramka/ZigVS/releases) of this repository.
+> The original copyright notices are kept. The fork, including its changes, is distributed under the same license as the original, the Microsoft Public License (Ms-PL), see [LICENSE.txt](LICENSE.txt).
+> What is different from the original: [What this fork changes](#what-this-fork-changes).
 
 Add support for using the [Zig programming language](https://ziglang.org/) to [Visual Studio](https://learn.microsoft.com/en-us/visualstudio/windows/?view=vs-2022)  
 
@@ -6,7 +12,7 @@ Add support for using the [Zig programming language](https://ziglang.org/) to [V
 * Debugging and profiling can be used immediately without any special setup.
 * Zig code is easy to integrate into existing C++ and C# projects.
 
-*Note: **ZigVS currently works only with Visual Studio 2026.** Visual Studio Marketplace does not currently allow extensions to declare Visual Studio 2026 (API version 19.0) as the minimum supported target, so a VS2026-only ZigVS package cannot be published there yet.*  
+*Note: **ZigVS currently works only with Visual Studio 2026.***  
 *Note: Please **update Visual Studio** before installing ZigVS. If your version of Visual Studio is older than the required version for ZigVS, a version error will appear during installation.* 
 ___
   
@@ -46,8 +52,35 @@ ___
 * Zig Package Installer
 
 ___
+# What this fork changes
+
+Compared with the original ZigVS (0.16.0.x):
+
+* Zig version
+    * Written for Zig 0.17.1 and ZLS 0.17.0. Zig is not stable yet, so the fork supports the current Zig release only.
+* Folder mode: Build, Rebuild and Clean
+    * They run like a Visual Studio build: output in the *Build* pane with start and end lines, a progress bar in the status bar, and **Rebuild**.
+    * Compiler errors appear in the *Error List*; a double-click jumps to the file and line, also for errors from a sub-build.
+    * **Clean** runs the `clean` step of `build.zig` if it has one and deletes the output and cache folders otherwise.
+    * Option **Use verbose compiler output** shows every command zig runs.
+    * Visual Studio and `zig build` on the command line share one cache (`.zig-cache`).
+* Folder mode: configurations and platforms
+    * **Zig Configuration** and **Zig Platform** drop-downs on the toolbar and a **Zig Configuration Manager** set `-Doptimize` (`debug`, `safe`, `fast`, `small`) and `-Dtarget`; they are saved per folder.
+* Folder mode: debugging
+    * `F5` finds the executable from `build.zig` itself (the one the `run` step runs, or the one named in the option **Debug artifact**), also with dependencies from `build.zig.zon` and custom install folders.
+    * A console program writes to its own console window; option **Redirect stdout to Output window**.
+* Maintenance
+    * Updated packages, fixed build warnings, no hard-coded Visual Studio folders in the project files.
+    * Regression tests in the project `ZigVS.Tests`.
+* Removed
+    * The menu entry **Rating and Review Page** (it led to the Marketplace page of the original). **Q and A Page** is now **Issues Page** and opens the issues of this repository.
+
+Details: [Folder mode: Configurations and platforms](#folder-mode-configurations-and-platforms), [Folder mode: Build, Rebuild and Clean](#folder-mode-build-rebuild-and-clean) and [Version History](#version-history).
+
+___
 # Table of Contents
 
+* [What this fork changes](#what-this-fork-changes)
 * [How to Install ZigVS](#how-to-install-zigvs)
 * [How to Set up Zig compiler and ZLS language server manually](#how-to-set-up-zig-compiler-and-zls-language-server-manually)
 * [How to Set up Zig and ZLS with the Tool-chain installer inside Visual Studio](#how-to-set-up-zig-and-zls-with-the-tool-chain-installer-inside-visual-studio)
@@ -81,12 +114,11 @@ ___
 1. **Update Visual Studio**  
 *If your version of Visual Studio is older than the required version for ZigVS, a version error will appear during installation.*
 
-2. Two ways to get the extension  
-   a.  Install ZigVS within Visual Studio from **[Extension] → [Manage Extensions…] → [Browse]**
-   ![ExtensionManager](ZigVS/Documents/Images/ExtensionManager.png)  
-   **OR**  
-   b. Install ZigVS from [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS)
-![MarketPlace](ZigVS/Documents/Images/ZigVS_marketplace.png)
+2. **Uninstall the original ZigVS**, and any build of this fork older than 0.17.1.0, in **[Extensions] → [Manage Extensions…] → [Installed]**, then close Visual Studio.  
+*This fork has its own extension ID but shares the internal IDs of the original, so the two cannot be installed side by side.*
+
+3. Download the `.vsix` file from the [Releases page](https://github.com/fschramka/ZigVS/releases) of this repository and double-click it while Visual Studio is closed.  
+*This fork is not available in the Extension Manager or on the Visual Studio Marketplace. The ZigVS listed there is the original by LuckyStar Studio LLC.*
 
 ___
 # How to Set up Zig compiler and ZLS language server manually
@@ -307,15 +339,17 @@ A console program writes to its own console window. To get its output in the *Ou
 
 Like C++ and C# projects, folder mode has two separate drop-downs on the Standard toolbar:
 
-* **Zig Configuration**: the optimize mode passed as `-Doptimize` (`Debug`, `ReleaseSafe`, `ReleaseFast`, `ReleaseSmall`).
+* **Zig Configuration**: the optimize mode passed as `-Doptimize` (`debug`, `safe`, `fast`, `small`).
 * **Zig Platform**: the target passed as `-Dtarget` (e.g. `x86_64-windows`, `aarch64-linux-musl`).
 
-Both end with **Configuration Manager...**, which is also in the [Build] menu as **Zig Configuration Manager...**. It selects the active configuration and platform and chooses which configurations and platforms the folder offers. They are saved per folder in `.vs\ZigVS\Configurations.xml`. A folder without that file starts with the configurations `Debug` and `ReleaseFast` and the platforms `x86_64-windows`, `aarch64-windows`, `x86_64-linux`, `aarch64-linux` and `wasm32-wasi`.
+The box next to them shows the zig version this ZigVS release is written for (`Zig 0.17.1`). Zig is not stable yet and its build system changes between releases, so folder mode supports this version only. With another `zig.exe`, `F5` may fall back to the project folder name; the *Output* window says so.
+
+Both end with **Configuration Manager...**, which is also in the [Build] menu as **Zig Configuration Manager...**. It selects the active configuration and platform and chooses which configurations and platforms the folder offers. They are saved per folder in `.vs\ZigVS\Configurations.xml`. A folder without that file starts with the configurations `debug` and `fast` and the platforms `x86_64-windows`, `aarch64-windows`, `x86_64-linux`, `aarch64-linux` and `wasm32-wasi`.
 
 ## Folder mode: Build, Rebuild and Clean
 
-* **Build** runs `zig build` for the selected configuration and platform (e.g. `Debug` and `x86_64-windows`). The executable goes to `zig-out\<platform>-<configuration>`, intermediate files to `.zig-cache\<platform>-<configuration>`. The progress bar in the status bar shows that the build is running. To see every command zig runs, enable [Folder Mode]→**Use verbose compiler output**.
-* **Clean**: if `build.zig` has a `clean` step, ZigVS runs it. Otherwise ZigVS deletes `zig-out\<platform>-<configuration>` and `.zig-cache\<platform>-<configuration>`. If a file is still in use (e.g. the program is running), Clean fails and names the folder. `zig-out\lib` and `zig-out\include` are shared by all configurations and are not deleted. To run a different step, set it in [Folder Mode]→**Clean** (empty = the behavior described here).
+* **Build** runs `zig build` for the selected configuration and platform (e.g. `debug` and `x86_64-windows`). The executable goes to `zig-out\<platform>-<configuration>`. Intermediate files go to `.zig-cache`, the cache folder that `zig build` on the command line uses too; all configurations share it. The progress bar in the status bar shows that the build is running. To see every command zig runs, enable [Folder Mode]→**Use verbose compiler output**.
+* **Clean**: if `build.zig` has a `clean` step, ZigVS runs it. Otherwise ZigVS deletes `zig-out\<platform>-<configuration>` and the whole `.zig-cache`. The cache is shared, so after Clean every configuration compiles from scratch. If a file is still in use (e.g. the program is running), Clean fails and names the folder. `zig-out\lib` and `zig-out\include` are shared by all configurations and are not deleted. To run a different step, set it in [Folder Mode]→**Clean** (empty = the behavior described here).
 * **Rebuild** does Clean and then Build in one run; the build only starts when Clean succeeded.
 
 ## Useful debugger actions
@@ -557,7 +591,7 @@ ___
 ___
 # Help
 
-a. See [User Manual Page](https://luckystar-studio.github.io/ZigVS-Web/)
+a. See [User Manual Page](https://luckystar-studio.github.io/ZigVS-Web/) (the manual of the original ZigVS by LuckyStar Studio LLC; what this fork does differently is described in this README)
 
 or 
 
@@ -568,28 +602,50 @@ b. [Extensions] → [ZigVS] → [User Manual Page]
 ___
 # Questions, Requests, etc.
 
-* [ZigVS Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS)  
-  * [Q&A Page](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS&ssr=false#qna)  
-  * [Rating & Review Page](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS&ssr=false#review-details)
+For this fork:
 
-* [ZigVS Github](https://github.com/luckystar-studio/ZigVS)  
-  * [Issues Page](https://github.com/luckystar-studio/ZigVS/issues)
+* [Github](https://github.com/fschramka/ZigVS)  
+  * [Issues Page](https://github.com/fschramka/ZigVS/issues)
+
+Please do not report problems with this fork to LuckyStar Studio LLC. The original ZigVS is at:
+
+* [ZigVS Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=LuckystarStudio.ZigVS)
+* [ZigVS Github](https://github.com/luckystar-studio/ZigVS)
 
 ___
 # License
-Refer to the LICENSE.txt file for licensing information.
+Microsoft Public License (Ms-PL); refer to the LICENSE.txt file. ZigVS is Copyright (c) 2023 LuckyStar Studio LLC; the copyright notices in the source files are kept. The changes of this fork are distributed under the same license.
 
 ___
 # Extension Name
-ZigVS
+ZigVS (fschramka fork)
 
 ___
 # Publisher
-LuckyStar Studio LLC  
+This fork: Filip Schramka  
+Original ZigVS: LuckyStar Studio LLC  
 
 ___
 # Version History
 ```
+    Version 0.17.1.0 (unreleased):
+        First release of the fork by Filip Schramka (https://github.com/fschramka/ZigVS). The versions below are releases of the original ZigVS by LuckyStar Studio LLC.
+
+        Improvements
+            Added support for Zig 0.17.1 and ZLS 0.17.0. Folder mode supports this Zig version only; Zig 0.16 is no longer supported.
+            Folder mode: Visual Studio and `zig build` on the command line share one cache (`.zig-cache`).
+            Folder mode: the configurations are now `debug`, `safe`, `fast` and `small`.
+
+        Upgrading:
+            Uninstall the original ZigVS (and earlier builds of this fork) first; this release has a new extension ID.
+            After updating, close Visual Studio and delete the `.vs` directory of each folder opened in folder mode.
+                With the old `.vs` data, `build.zig` cannot be set as startup item and F5 fails with
+                "Unable to start debugging. The startup project could not be launched".
+
+        Compatibility:
+            Zig Tool chain: zig-x86_64-windows-0.17.1.zip
+            ZLS Language Server: zls-x86_64-windows.zip (0.17.0)
+
     Version 0.16.0.1 (2026/07/09):
         Improvements
             Updated packages with dependencies 

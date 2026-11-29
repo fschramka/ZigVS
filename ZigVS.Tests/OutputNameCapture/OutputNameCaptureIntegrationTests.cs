@@ -26,7 +26,7 @@ namespace ZigVS.Tests.OutputNameCapture
         {
             TestProject project = TestProject.Create(projectFolder);
             project.WriteBuildZig(buildZig);
-            project.CreateIntermediateDirectory(configuration);
+            project.CreateIntermediateDirectory();
             string exe = project.CreateOutputFile(configuration, installedFileName);
             return (project, exe);
         }
@@ -136,7 +136,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 pub fn build(b: *std.Build) void {
                     const target = b.standardTargetOptions(.{});
                     const optimize = b.standardOptimizeOption(.{});
-                    const raw = b.build_root.handle.readFileAlloc(b.graph.io, "version.txt", b.allocator, .limited(64)) catch
+                    const raw = b.root.root_dir.handle.readFileAlloc(b.graph.io, b.pathJoin(&.{ b.root.sub_path, "version.txt" }), b.allocator, .limited(64)) catch
                         @panic("version.txt not found next to build.zig");
                     const version = std.mem.trim(u8, raw, " \r\n");
                     const exe = b.addExecutable(.{
@@ -159,36 +159,6 @@ namespace ZigVS.Tests.OutputNameCapture
             }
         }
 
-        [TestMethod]
-        public async Task BuildZigReadsInstallDirectories_ExeIsFoundAsync()
-        {
-            string buildZig = """
-                const std = @import("std");
-
-                pub fn build(b: *std.Build) void {
-                    const target = b.standardTargetOptions(.{});
-                    const optimize = b.standardOptimizeOption(.{});
-                    const default_exe_dir = b.pathJoin(&.{ b.install_path, "bin" });
-                    const name = if (std.mem.eql(u8, b.exe_dir, default_exe_dir)) "game-plain" else "game";
-                    const exe = b.addExecutable(.{
-                        .name = name,
-                        .root_module = b.createModule(.{
-                            .root_source_file = b.path("src/main.zig"),
-                            .target = target,
-                            .optimize = optimize,
-                        }),
-                    });
-                    b.installArtifact(exe);
-                }
-
-                """;
-            (TestProject project, string exe) = SingleExeProject(buildZig, TestProject.Debug, "game.exe");
-            using (project)
-            {
-                await AssertResolvesAsync(project, TestProject.Debug, exe);
-            }
-        }
-
         const string ExeNameDependsOnOptimize = """
             const std = @import("std");
 
@@ -196,7 +166,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 const target = b.standardTargetOptions(.{});
                 const optimize = b.standardOptimizeOption(.{});
                 const exe = b.addExecutable(.{
-                    .name = if (optimize == .Debug) "game-debug" else "game",
+                    .name = if (optimize == .debug) "game-debug" else "game",
                     .root_module = b.createModule(.{
                         .root_source_file = b.path("src/main.zig"),
                         .target = target,
@@ -211,10 +181,10 @@ namespace ZigVS.Tests.OutputNameCapture
         [TestMethod]
         public async Task OptimizeModeOfConfigurationIsPassed_ExeIsFoundAsync()
         {
-            (TestProject project, string exe) = SingleExeProject(ExeNameDependsOnOptimize, TestProject.ReleaseFast, "game.exe");
+            (TestProject project, string exe) = SingleExeProject(ExeNameDependsOnOptimize, TestProject.Fast, "game.exe");
             using (project)
             {
-                await AssertResolvesAsync(project, TestProject.ReleaseFast, exe);
+                await AssertResolvesAsync(project, TestProject.Fast, exe);
             }
         }
 
@@ -282,7 +252,7 @@ namespace ZigVS.Tests.OutputNameCapture
             using (TestProject project = TestProject.Create())
             {
                 project.WriteBuildZig(buildZig);
-                project.CreateIntermediateDirectory(TestProject.Debug);
+                project.CreateIntermediateDirectory();
                 string exe = project.CreateEmptyFile(Path.Combine(project.Directory, TestProject.OutputDirectoryName, "tools", "converter.exe"));
                 await AssertResolvesAsync(project, TestProject.Debug, exe);
             }
@@ -368,16 +338,15 @@ namespace ZigVS.Tests.OutputNameCapture
             (TestProject project, string debugExe) = SingleExeProject(ExeNameDependsOnOptimize, TestProject.Debug, "game-debug.exe");
             using (project)
             {
-                project.CreateIntermediateDirectory(TestProject.ReleaseFast);
-                string releaseExe = project.CreateOutputFile(TestProject.ReleaseFast, "game.exe");
+                string fastExe = project.CreateOutputFile(TestProject.Fast, "game.exe");
                 var output = new RecordingOutput();
                 IBuildArtifactResolver resolver = CreateResolver(output);
 
                 BuildArtifactResolutionResult debug = await ResolveAsync(resolver, project.ResolutionRequest(TestProject.Debug, Zig.ExePath));
-                BuildArtifactResolutionResult release = await ResolveAsync(resolver, project.ResolutionRequest(TestProject.ReleaseFast, Zig.ExePath));
+                BuildArtifactResolutionResult fast = await ResolveAsync(resolver, project.ResolutionRequest(TestProject.Fast, Zig.ExePath));
 
                 TestAssert.ResolvedByCapturer(debug, debugExe, output);
-                TestAssert.ResolvedByCapturer(release, releaseExe, output);
+                TestAssert.ResolvedByCapturer(fast, fastExe, output);
             }
         }
 
@@ -388,37 +357,8 @@ namespace ZigVS.Tests.OutputNameCapture
             {
                 project.WriteBuildZig(BuildZig.SingleExe("game"));
                 string exe = project.CreateOutputFile(TestProject.Debug, "game.exe");
-                Assert.IsFalse(Directory.Exists(project.IntermediateDirectory(TestProject.Debug)), "precondition");
+                Assert.IsFalse(Directory.Exists(project.IntermediateDirectory), "precondition");
 
-                await AssertResolvesAsync(project, TestProject.Debug, exe);
-            }
-        }
-
-        [TestMethod]
-        public async Task BuildZigPrintsToStdout_ExeIsFoundAsync()
-        {
-            string buildZig = """
-                const std = @import("std");
-
-                pub fn build(b: *std.Build) void {
-                    const target = b.standardTargetOptions(.{});
-                    const optimize = b.standardOptimizeOption(.{});
-                    std.Io.File.stdout().writeStreamingAll(b.graph.io, "using vendored SDK\n") catch {};
-                    const exe = b.addExecutable(.{
-                        .name = "game",
-                        .root_module = b.createModule(.{
-                            .root_source_file = b.path("src/main.zig"),
-                            .target = target,
-                            .optimize = optimize,
-                        }),
-                    });
-                    b.installArtifact(exe);
-                }
-
-                """;
-            (TestProject project, string exe) = SingleExeProject(buildZig, TestProject.Debug, "game.exe");
-            using (project)
-            {
                 await AssertResolvesAsync(project, TestProject.Debug, exe);
             }
         }

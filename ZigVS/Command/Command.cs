@@ -38,7 +38,6 @@ namespace ZigVS.Command
         public const int PachageInstallerId = 0x2000;
         public const int HelpId = 0x3000;
         public const int QAndAId = 0x6000;
-        public const int RatingAndReviewId = 0x7000;
         public const int PachageCreaterId = 0x4000;
         public const int FormattingCommandId = 0x0300;
         public const int ToolbarId = 0x0350;

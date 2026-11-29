@@ -64,7 +64,7 @@ namespace ZigVS.Tests.OutputNameCapture
                     new OutputNameCaptureResult
                     {
                         Success = false,
-                        Message = "zig build exited with code 1.",
+                        Message = "The output name capturer exited with code 1.",
                         StandardError = "error: root source file struct 'BuildInfo' has no member named 'dependencies'"
                     },
                     project.ResolutionRequest(TestProject.Debug, "zig.exe"),
@@ -75,7 +75,7 @@ namespace ZigVS.Tests.OutputNameCapture
                 TestAssert.SamePath(fallbackExe, result.ArtifactPath);
                 TestAssert.Contains(output.Text, "Output name capturer failed");
                 TestAssert.Contains(output.Text, "'streamSource'");
-                TestAssert.Contains(output.Text, "zig build exited with code 1.");
+                TestAssert.Contains(output.Text, "The output name capturer exited with code 1.");
             }
         }
 
@@ -88,13 +88,13 @@ namespace ZigVS.Tests.OutputNameCapture
                 var output = new RecordingOutput();
 
                 BuildArtifactResolutionResult result = await ResolveAsync(
-                    new OutputNameCaptureResult { Success = false, Message = "zig build exited with code 1." },
+                    new OutputNameCaptureResult { Success = false, Message = "The output name capturer exited with code 1." },
                     project.ResolutionRequest(TestProject.Debug, "zig.exe"),
                     output);
 
                 Assert.IsFalse(result.Success);
                 TestAssert.Contains(output.Text, "Output name capturer failed");
-                TestAssert.Contains(output.Text, "zig build exited with code 1.");
+                TestAssert.Contains(output.Text, "The output name capturer exited with code 1.");
             }
         }
     }
