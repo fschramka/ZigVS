@@ -38,6 +38,7 @@ namespace ZigVS
 
         public IFileContextActionProvider CreateProvider(IWorkspace i_IWorkspace)
         {
+            ZigWorkspaceContext.Refresh();
             return new BuildActionProvider();
         }
 

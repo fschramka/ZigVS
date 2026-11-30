@@ -51,6 +51,7 @@ namespace ZigVS
     using Microsoft.VisualStudio.Shell;
     using Microsoft.VisualStudio.Shell.Interop;
     using System;
+    using System.Threading;
 
     /// <summary>
     /// This is the class that implements the package exposed by this assembly.
@@ -71,6 +72,8 @@ namespace ZigVS
     /// </remarks>
 #nullable enable
 
+    [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
+    [ProvideAutoLoad(ZigWorkspaceContext.c_UIContextGuidString, PackageAutoLoadFlags.BackgroundLoad)]
     // All menu item attribute
     [ProvideMenuResource("Menus.ctmenu", 1)]
     // [Tool] -> [Option] -> [Zig] page attributes
@@ -109,14 +112,11 @@ namespace ZigVS
             return (Package)l_IVsPackage;
         }
 
-        /// <summary>
-        /// Initialization of the package; this method is called right after the package is sited, so this is the place
-        /// where you can put all the initialization code that rely on services provided by VisualStudio.
-        /// </summary>
-        protected override void Initialize()
+        protected override async System.Threading.Tasks.Task InitializeAsync(CancellationToken cancellationToken, IProgress<ServiceProgressData> progress)
         {
+            await base.InitializeAsync(cancellationToken, progress);
+            await JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
             s_Package = this;
-            base.Initialize();
 
             // Initialize Commands
             _ = Command.FormattingCommand.InitializeAsync();
@@ -145,6 +145,8 @@ namespace ZigVS
             // Initialize Project
             var l_ZigVSProjectFactory = new ZigVSProjectFactory(this);
             RegisterProjectFactory(l_ZigVSProjectFactory);
+
+            ZigWorkspaceContext.Refresh();
         }
 
         public override string ProductUserContext

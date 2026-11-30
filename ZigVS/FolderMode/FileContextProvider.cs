@@ -53,6 +53,7 @@ namespace ZigVS
     using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
+    using ZigVS.CoreCompatibility.Build;
 
     public sealed class FileContextProvider : IFileContextProvider, IFileContextProvider<string>
     {
@@ -70,7 +71,7 @@ namespace ZigVS
 
         public Task<IReadOnlyCollection<FileContext>> GetContextsForFileAsync(string i_filePath, CancellationToken cancellationToken)
         {
-            if (!Path.GetFileName(i_filePath).Equals(Parameter.c_buildFileName))
+            if (!Path.GetFileName(i_filePath).Equals(Parameter.c_buildFileName) || !ZigWorkspaceProbe.HasBuildFile(m_workspaceRootString))
             {
                 return Task.FromResult<IReadOnlyCollection<FileContext>>(FileContext.EmptyFileContexts);
             }

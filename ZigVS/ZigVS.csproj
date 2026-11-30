@@ -115,6 +115,7 @@
     <Compile Include="Common\Statusbar.cs" />
     <Compile Include="Common\Test.cs" />
     <Compile Include="Common\ZigVSThreadHelper.cs" />
+    <Compile Include="Common\ZigWorkspaceContext.cs" />
     <Compile Include="CoreCompatibility\Contracts.cs" />
     <Compile Include="CoreCompatibility\CoreServices.cs" />
     <Compile Include="CoreCompatibility\Build\FolderModeBuildArguments.cs" />
@@ -130,6 +131,7 @@
     <Compile Include="CoreCompatibility\Build\OutputNameCapturerCode.cs" />
     <Compile Include="CoreCompatibility\Build\ZigDiagnosticParser.cs" />
     <Compile Include="CoreCompatibility\Build\ZigDiagnosticPaths.cs" />
+    <Compile Include="CoreCompatibility\Build\ZigWorkspaceProbe.cs" />
     <Compile Include="CoreCompatibility\Processes\CommandLine.cs" />
     <Compile Include="CoreCompatibility\Processes\ProcessRunner.cs" />
     <Compile Include="CoreCompatibility\Testing\ZigTestSkeletonGenerator.cs" />
@@ -149,9 +151,11 @@
     <Compile Include="FolderMode\BuildOutputPane.cs" />
     <Compile Include="FolderMode\FolderModeBuildState.cs" />
     <Compile Include="FolderMode\FolderModeConfigurationStore.cs" />
+    <Compile Include="FolderMode\FolderModeToolbar.cs" />
     <Compile Include="FolderMode\FolderModeWorkspace.cs" />
     <Compile Include="FolderMode\StatusBarBuildProgress.cs" />
     <Compile Include="FolderMode\ZigBuildContext.cs" />
+    <Compile Include="FolderMode\ZigWorkspaceNodeExtender.cs" />
     <Compile Include="Editor\ContentDefinition.cs" />
     <Compile Include="FolderMode\FileContextProvider.cs" />
     <Compile Include="FolderMode\FileScanner.cs" />
@@ -199,6 +203,7 @@
     <Compile Include="Test\TestRunSettingsProvider.cs" />
     <Compile Include="TemplateWizard\ZigProjectTemplateWizard.cs" />
     <Compile Include="ZigVSPackage.cs" />
+    <Compile Include="ZigVSToolbarPackage.cs" />
     <Compile Include="ProjectMode\ZigVSProjectAutomation.cs" />
   </ItemGroup>
   <ItemGroup>

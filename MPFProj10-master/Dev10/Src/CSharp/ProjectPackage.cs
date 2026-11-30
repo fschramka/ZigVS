@@ -59,7 +59,7 @@ namespace Microsoft.VisualStudio.Project
 	/// </summary>
 	[ComVisible(true)]
 	[CLSCompliant(false)]
-	public abstract class ProjectPackage : Microsoft.VisualStudio.Shell.Package
+	public abstract class ProjectPackage : Microsoft.VisualStudio.Shell.AsyncPackage
 	{
 		#region fields
 		/// <summary>
@@ -68,7 +68,7 @@ namespace Microsoft.VisualStudio.Project
 		private List<SolutionListener> solutionListeners = new List<SolutionListener>();
 
 		/// <summary>
-		/// This field is set to <see langword="true"/> when <see cref="Initialize"/> is called,
+		/// This field is set to <see langword="true"/> when <see cref="InitializeAsync"/> is called,
 		/// indicating that the reference count in <see cref="_singleFileGeneratorNodeExtenderReferenceCount"/>
 		/// has been incremented and needs to be decremented when <see cref="Dispose"/> is called.
 		/// </summary>
@@ -99,7 +99,7 @@ namespace Microsoft.VisualStudio.Project
 
 		#region properties
 		/// <summary>
-		/// Add your listener to this list. They should be added in the overridden Initialize befaore calling the base.
+		/// Add your listener to this list. They should be added in the overridden InitializeAsync befaore calling the base.
 		/// </summary>
 		public IList<SolutionListener> SolutionListeners
 		{
@@ -114,9 +114,10 @@ namespace Microsoft.VisualStudio.Project
 		#endregion
 
 		#region methods
-		protected override void Initialize()
+		protected override async System.Threading.Tasks.Task InitializeAsync(System.Threading.CancellationToken cancellationToken, IProgress<Microsoft.VisualStudio.Shell.ServiceProgressData> progress)
 		{
-			base.Initialize();
+			await base.InitializeAsync(cancellationToken, progress);
+			await this.JoinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
 			// Subscribe to the solution events
 			this.solutionListeners.Add(new SolutionListenerForProjectReferenceUpdate(this));
@@ -135,7 +136,7 @@ namespace Microsoft.VisualStudio.Project
 				// but doesn't assume that only one ProjectPackage instance exists at a time
 				if (Interlocked.Increment(ref _singleFileGeneratorNodeExtenderReferenceCount) == 1)
 				{
-					ObjectExtenders objectExtenders = (ObjectExtenders)GetService(typeof(ObjectExtenders));
+					ObjectExtenders objectExtenders = (ObjectExtenders)await this.GetServiceAsync(typeof(ObjectExtenders));
 					_singleFileGeneratorNodeExtenderProvider = new SingleFileGeneratorNodeExtenderProvider();
 					string extenderCatId = typeof(FileNodeProperties).GUID.ToString("B");
 					string extenderName = SingleFileGeneratorNodeExtenderProvider.Name;
@@ -157,7 +158,7 @@ namespace Microsoft.VisualStudio.Project
 				if(disposing)
 				{
 					// only decrement the reference count once, regardless of the number of times Dispose is called.
-					// Ignore if Initialize was never called.
+					// Ignore if InitializeAsync was never called.
 					if (_initialized && !_disposed && Interlocked.Decrement(ref _singleFileGeneratorNodeExtenderReferenceCount) == 0)
 					{
 						ObjectExtenders objectExtenders = (ObjectExtenders)GetService(typeof(ObjectExtenders));

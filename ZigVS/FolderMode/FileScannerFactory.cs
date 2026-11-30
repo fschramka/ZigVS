@@ -66,12 +66,13 @@ namespace ZigVS
     public class FileScannerFactory : IWorkspaceProviderFactory<IFileScanner>
     {
         public const string c_GUIDString = "53FACDEF-3DFB-4173-A453-45139E4FE9B0";
-        const string c_VersionString = "5.0";
+        const string c_VersionString = "6.0";
         public static readonly Guid s_ProviderTypeGuid = new Guid(c_GUIDString);
 
         public IFileScanner CreateProvider(IWorkspace i_IWorkspace)
         {
-            return new FileScanner();
+            ZigWorkspaceContext.Refresh();
+            return new FileScanner(i_IWorkspace.Location);
         }
     }
 }

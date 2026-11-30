@@ -76,6 +76,12 @@ namespace ZigVS.Test
             }
         }
 
+        public static bool IsZigProject(this IVsHierarchy i_IVsHierarchy)
+        {
+            return ErrorHandler.Succeeded(i_IVsHierarchy.GetGuidProperty(VSConstants.VSITEMID_ROOT, (int)__VSHPROPID.VSHPROPID_TypeGuid, out Guid l_projectTypeGuid))
+                && l_projectTypeGuid == Parameter.s_ProjectFactoryGuid;
+        }
+
         public static IEnumerable<string> GetProjectItems(this IVsHierarchy i_IVsHierarchy)
         {
             return i_IVsHierarchy.GetProjectItems(VSConstants.VSITEMID_ROOT);

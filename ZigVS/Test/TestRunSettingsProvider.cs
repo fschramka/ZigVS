@@ -73,6 +73,11 @@ namespace ZigVS.Test
             IRunSettingsConfigurationInfo configurationInfo,
             ILogger log)
         {
+            if (!ZigWorkspaceContext.IsActive)
+            {
+                return inputRunSettingDocument;
+            }
+
             try
             {
                 // 1) Load incoming into XmlDocument (editable)

@@ -103,6 +103,8 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="PachageInstallerId" priority="0x9010" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="SubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Package Installer</ButtonText>
                 </Strings>
@@ -110,6 +112,8 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="AddProjectDependencyId" priority="0x0220" type="Button">
                 <Parent guid="guidSHLMainMenu" id="ProjectNode.BuildDependenciesGroup" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Zig Dependency...</ButtonText>
                 </Strings>
@@ -117,6 +121,8 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="AddProjectDependencyId" priority="0x0220" type="Button">
                 <Parent guid="guidSHLMainMenu" id="ReferencesNode.AddGroup" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Zig Dependency...</ButtonText>
                 </Strings>
@@ -154,6 +160,8 @@
             
             <Button guid="guidZigVSPackageCmdSet" id="FormattingCommandId" priority="0x0300" type="Button">
                 <Parent guid="guidWorkspaceExplorerToolWindowPackageCmdSet" id="idgWSE_ContextMenu_BuildDebugActions" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Format Document (zig.exe fmt)</ButtonText>
                 </Strings>
@@ -161,6 +169,8 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="FormattingCommandId" priority="0x0600" type="Button">
                 <Parent guid="guidSHLMainMenu" id="IDG_VS_CTXT_ITEM_INCLUDEEXCLUDE" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Format Document (zig.exe fmt)</ButtonText>
                 </Strings>
@@ -169,6 +179,8 @@
             <Button guid="guidZigVSPackageCmdSet" id="PasteJSONAsStructId" priority="0x1000" type="Button">
                 <!--Parent guid="VSEditor" id="Edit.PasteGroup.Special" /-->
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Paste JSON as Zig Struct</ButtonText>
                 </Strings>
@@ -176,12 +188,16 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="AddCommentId" priority="0x1010" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Comment (//)</ButtonText>
                 </Strings>
             </Button>
             <Button guid="guidZigVSPackageCmdSet" id="RemoveCommentId" priority="0x1020" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Remove Comment (//)</ButtonText>
                 </Strings>
@@ -189,12 +205,16 @@
             
             <Button guid="guidZigVSPackageCmdSet" id="AddDocCommentId" priority="0x1030" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Doc Comment (///)</ButtonText>
                 </Strings>
             </Button>
             <Button guid="guidZigVSPackageCmdSet" id="RemoveDocCommentId" priority="0x1040" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Remove Doc Comment (///)</ButtonText>
                 </Strings>
@@ -202,12 +222,16 @@
             
             <Button guid="guidZigVSPackageCmdSet" id="AddTopLevelDocCommentId" priority="0x1050" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Top-Level Doc Comment (//!)</ButtonText>
                 </Strings>
             </Button>
             <Button guid="guidZigVSPackageCmdSet" id="RemoveTopLevelDocCommentId" priority="0x1060" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Remove Top-Level Doc Comment (//!)</ButtonText>
                 </Strings>
@@ -215,12 +239,16 @@
             
             <Button guid="guidZigVSPackageCmdSet" id="AddMultiLineStringCommentId" priority="0x1070" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Add Multiline String (\\)</ButtonText>
                 </Strings>
             </Button>
             <Button guid="guidZigVSPackageCmdSet" id="RemoveMultiLineStringCommentId" priority="0x1080" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Remove Multiline String (\\)</ButtonText>
                 </Strings>
@@ -228,6 +256,8 @@
 
             <Button guid="guidZigVSPackageCmdSet" id="GenerateTestSkeletonId" priority="0x1090" type="Button">
                 <Parent guid="guidZigVSPackageCmdSet" id="EditSubMenuGroupId" />
+                <CommandFlag>DefaultInvisible</CommandFlag>
+                <CommandFlag>DynamicVisibility</CommandFlag>
                 <Strings>
                     <ButtonText>Generate Test Skeleton</ButtonText>
                 </Strings>
@@ -279,9 +309,22 @@
     </Commands>
 
     <VisibilityConstraints>
-        <VisibilityItem guid="guidZigVSPackageCmdSet" id="ConfigurationComboId" context="guidUIContextFolderOpened" />
-        <VisibilityItem guid="guidZigVSPackageCmdSet" id="PlatformComboId" context="guidUIContextFolderOpened" />
-        <VisibilityItem guid="guidZigVSPackageCmdSet" id="ConfigurationManagerId" context="guidUIContextFolderOpened" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="ConfigurationComboId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="PlatformComboId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="ConfigurationManagerId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="PachageInstallerId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="AddProjectDependencyId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="FormattingCommandId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="PasteJSONAsStructId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="AddCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="RemoveCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="AddDocCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="RemoveDocCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="AddTopLevelDocCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="RemoveTopLevelDocCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="AddMultiLineStringCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="RemoveMultiLineStringCommentId" context="guidUIContextZigWorkspace" />
+        <VisibilityItem guid="guidZigVSPackageCmdSet" id="GenerateTestSkeletonId" context="guidUIContextZigWorkspace" />
     </VisibilityConstraints>
 
     <Symbols>
@@ -349,7 +392,7 @@
             <IDSymbol name="idgWSE_ContextMenu_FileContextActions" value="0x017" />
         </GuidSymbol>
 
-        <GuidSymbol name="guidUIContextFolderOpened" value="{4646B819-1AE0-4E79-97F4-8A8176FDD664}" />
+        <GuidSymbol name="guidUIContextZigWorkspace" value="{caca3109-a626-4705-a6a4-79bd641b7c22}" />
 
         <GuidSymbol name="StandardCommandSet2k" value="{1496A755-94DE-11D0-8C3F-00C04FC2AAE2}">
             <IDSymbol name="BuildActionContext" value="0xf000" />

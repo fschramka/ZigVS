@@ -72,7 +72,8 @@ namespace ZigVS.Command
                 i_OleMenuCommandService = i_OleMenuCommandService ?? throw new ArgumentNullException(nameof(i_OleMenuCommandService));
 
                 var l_CommandID = new CommandID(CommandDefinition.s_CommandSetGuid, (int)CommandDefinition.CommandId.Formatting);
-                var l_MenuCommand = new MenuCommand(this.Execute, l_CommandID);
+                var l_MenuCommand = new OleMenuCommand(this.Execute, l_CommandID);
+                l_MenuCommand.BeforeQueryStatus += ZigWorkspaceContext.ShowWhenActive;
                 i_OleMenuCommandService.AddCommand(l_MenuCommand);
             }
         }

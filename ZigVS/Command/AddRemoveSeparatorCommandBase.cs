@@ -84,7 +84,8 @@ namespace ZigVS.Command
                 m_TypeEnum = i_Type;
                 m_separatorString = i_separatorString;
                 var l_CommandId = new CommandID(CommandDefinition.s_CommandSetGuid, i_commandIDInt);
-                var l_MenuCommand = new MenuCommand(this.Execute, l_CommandId);
+                var l_MenuCommand = new OleMenuCommand(this.Execute, l_CommandId);
+                l_MenuCommand.BeforeQueryStatus += ZigWorkspaceContext.ShowWhenActive;
                 l_CommandService.AddCommand(l_MenuCommand);
             }
         }

@@ -70,7 +70,6 @@ namespace ZigVS.Test
     [PartCreationPolicy(CreationPolicy.Shared)]
     public class TestContainerDiscoverer : ITestContainerDiscoverer, IVsSolutionEvents
     {
-        readonly ILogger m_Logger;
         readonly IServiceProvider m_IServiceProvider;
 
         // Project Mode
@@ -84,13 +83,11 @@ namespace ZigVS.Test
 
         [ImportingConstructor]
         public TestContainerDiscoverer(
-            [Import(typeof(SVsServiceProvider))] IServiceProvider i_IServiceProvider,
-            ILogger i_ILogger)
+            [Import(typeof(SVsServiceProvider))] IServiceProvider i_IServiceProvider)
         {
-            m_Logger = i_ILogger;
-            m_Logger.Log(MessageLevel.Error, "TestContainerDiscoverer() is called.");
-
             m_IServiceProvider = i_IServiceProvider;
+
+            ZigWorkspaceContext.Changed += OnZigWorkspaceChanged;
 
             // MEF may construct this part on any thread (VSSDK008), so the UI-thread-bound
             // event subscriptions are done asynchronously once we are on the main thread.
@@ -132,17 +129,23 @@ namespace ZigVS.Test
         private ConcurrentDictionary<string, TestContainer> UpdateContainer()
         {
             var r_sourceDictionary = new ConcurrentDictionary<string, TestContainer>();
+            ZigWorkspaceMode l_ZigWorkspaceMode = ZigWorkspaceContext.Mode;
+            if (l_ZigWorkspaceMode == ZigWorkspaceMode.None)
+            {
+                return r_sourceDictionary;
+            }
+
             try
             {
-                if (m_projectModeTestContainersDictionary != null)
+                if (l_ZigWorkspaceMode == ZigWorkspaceMode.Project && m_projectModeTestContainersDictionary != null)
                 {
                     // Project Mode source code enumeration
                     r_sourceDictionary = m_projectModeTestContainersDictionary;
                 }
-                else if (m_IVsSolution != null)
+                else if (l_ZigWorkspaceMode == ZigWorkspaceMode.Project && m_IVsSolution != null)
                 {
                     // Project Mode source code enumeration
-                    foreach (var l_IVsHierarchy in SolusionItems.GetProjects(m_IVsSolution).OfType<IVsHierarchy>())
+                    foreach (var l_IVsHierarchy in SolusionItems.GetProjects(m_IVsSolution).OfType<IVsHierarchy>().Where(h => h.IsZigProject()))
                     {
                         var l_stringIEnumerable = SolusionItems.GetProjectItems(l_IVsHierarchy);
                         foreach (var l_string in l_stringIEnumerable)
@@ -170,7 +173,7 @@ namespace ZigVS.Test
                     }
                 }
 
-                if ((m_projectModeTestContainersDictionary == null) &&
+                if ((l_ZigWorkspaceMode == ZigWorkspaceMode.Folder) &&
                     (m_folderModeSourceFileDictionary != null) &&
                     (m_folderModeSourceFileDictionary.Keys.Count != 0))
                 {
@@ -195,7 +198,10 @@ namespace ZigVS.Test
         private Task OnActiveWorkspaceChangedAsync(object? i_senderObject, EventArgs i_EventArgs)
         {
             m_folderModeSourceFileDictionary = null;
-            RaiseTestContainersUpdated();
+            if (ZigWorkspaceContext.IsActive)
+            {
+                RaiseTestContainersUpdated();
+            }
             return Task.CompletedTask;
         }
 
@@ -205,6 +211,15 @@ namespace ZigVS.Test
         }
 
         private void ProjectModeContainersChanged()
+        {
+            ResetProjectModeContainers();
+            if (ZigWorkspaceContext.IsActive)
+            {
+                RaiseTestContainersUpdated();
+            }
+        }
+
+        private void OnZigWorkspaceChanged(object? i_senderObject, EventArgs i_EventArgs)
         {
             ResetProjectModeContainers();
             RaiseTestContainersUpdated();

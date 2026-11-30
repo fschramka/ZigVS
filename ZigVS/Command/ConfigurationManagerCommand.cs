@@ -48,9 +48,9 @@ namespace ZigVS.Command
             ThreadHelper.ThrowIfNotOnUIThread();
             if (i_senderObject is OleMenuCommand l_OleMenuCommand)
             {
-                bool l_isFolderOpen = FolderModeWorkspace.Current() != null;
-                l_OleMenuCommand.Visible = l_isFolderOpen;
-                l_OleMenuCommand.Enabled = l_isFolderOpen && !FolderModeBuildState.IsBuilding;
+                bool l_isZigFolder = ZigWorkspaceContext.Mode == ZigWorkspaceMode.Folder;
+                l_OleMenuCommand.Visible = l_isZigFolder;
+                l_OleMenuCommand.Enabled = l_isZigFolder && !FolderModeBuildState.IsBuilding;
             }
         }
 
@@ -58,7 +58,7 @@ namespace ZigVS.Command
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             IWorkspace? l_IWorkspace = FolderModeWorkspace.Current();
-            if (l_IWorkspace != null && !FolderModeBuildState.IsBuilding)
+            if (l_IWorkspace != null && ZigWorkspaceContext.Mode == ZigWorkspaceMode.Folder && !FolderModeBuildState.IsBuilding)
             {
                 Show(l_IWorkspace);
             }

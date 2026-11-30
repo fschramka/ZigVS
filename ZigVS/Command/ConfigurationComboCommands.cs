@@ -93,9 +93,9 @@ namespace ZigVS.Command
                 ThreadHelper.ThrowIfNotOnUIThread();
                 if (i_senderObject is OleMenuCommand l_OleMenuCommand)
                 {
-                    bool l_isFolderOpen = FolderModeWorkspace.Current() != null;
-                    l_OleMenuCommand.Visible = l_isFolderOpen;
-                    l_OleMenuCommand.Enabled = l_isFolderOpen && !FolderModeBuildState.IsBuilding;
+                    bool l_isZigFolder = ZigWorkspaceContext.Mode == ZigWorkspaceMode.Folder;
+                    l_OleMenuCommand.Visible = l_isZigFolder;
+                    l_OleMenuCommand.Enabled = l_isZigFolder && !FolderModeBuildState.IsBuilding;
                 }
             }
 

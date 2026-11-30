@@ -56,13 +56,19 @@ namespace ZigVS
     using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
+    using ZigVS.CoreCompatibility.Build;
     using ZigVS.Test;
 
     // Read https://learn.microsoft.com/en-us/visualstudio/extensibility/workspace-indexing?view=vs-2022
 
     public class FileScanner : IFileScanner
     {
-        public FileScanner() { }
+        readonly string m_workspaceRootString;
+
+        public FileScanner(string i_workspaceRootString)
+        {
+            m_workspaceRootString = i_workspaceRootString;
+        }
 
         public async Task<T> ScanContentAsync<T>(string i_filePathString, CancellationToken i_CancellationToken)
             where T : class
@@ -90,8 +96,10 @@ namespace ZigVS
         {
             var r_FileDataValueList = new List<FileDataValue>();
 
-            if (Path.GetFileName(i_filePathString) == Parameter.c_buildFileName)
+            if (Path.GetFileName(i_filePathString) == Parameter.c_buildFileName && ZigWorkspaceProbe.HasBuildFile(m_workspaceRootString))
             {
+                ZigWorkspaceContext.Refresh();
+
                 string l_directoryName = Path.GetFileName(Path.GetDirectoryName(i_filePathString).TrimEnd(Path.DirectorySeparatorChar));
 
                 var l_PropertySettings = new PropertySettings

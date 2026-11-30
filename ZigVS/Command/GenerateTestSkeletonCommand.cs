@@ -54,9 +54,11 @@ namespace ZigVS.Command
                 out int l_caretLineInt,
                 out string _);
 
+            bool l_isZigWorkspaceBool = ZigWorkspaceContext.IsActive;
             l_menuCommand.Supported = true;
-            l_menuCommand.Visible = true;
-            l_menuCommand.Enabled = l_isAvailableBool &&
+            l_menuCommand.Visible = l_isZigWorkspaceBool;
+            l_menuCommand.Enabled = l_isZigWorkspaceBool &&
+                                    l_isAvailableBool &&
                                     l_dte != null &&
                                     l_textDocument != null &&
                                     l_selection != null &&

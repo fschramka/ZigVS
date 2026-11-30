@@ -78,6 +78,12 @@ namespace ZigVS
             Common.ZigVSThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
                 await TaskScheduler.Default;
+                if (!ZigWorkspaceProbe.HasBuildFile(i_IWorkspace.Location))
+                {
+                    Common.OutputWindowPane.OutputString("ZigVS did not launch: no build.zig in the folder root or one level below it." + Environment.NewLine);
+                    return;
+                }
+
                 await ExecutePreDebugCommandAsync(i_IWorkspace.Location);
                 await LaunchDebuggerAsync(i_IWorkspace, i_IServiceProvider, i_DebugLaunchActionContext, l_noDebug);
             }).FileAndForget("zigvs/foldermode/launchdebugtarget");

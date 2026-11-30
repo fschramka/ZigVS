@@ -218,6 +218,8 @@ ___
 
 **ZigVS supports both Project mode and Folder mode.**
 
+ZigVS is only active when Zig is involved: in a solution that contains a .zigproj, or in a folder that has a build.zig in its root or one level below it. In any other solution or folder its commands, toolbar dropdowns and Test Explorer integration stay hidden and do nothing; a .zig file opened there still gets syntax highlighting and ZLS.
+
 * In ZigVS's Project mode, you use a project file type called .zigproj. To start a project, create a .zigproj; to open the project, open the .zigproj. When you build the project (even from Visual Studio's GUI), MSBuild reads the .zigproj and builds using zig.exe as the compiler and linker.
 
   * Managed git dependencies can now be stored directly in the `.zigproj` as `ZigDependency` items. In Solution Explorer they appear under a virtual `Dependencies` node, each dependency is pinned to a commit, and `msbuild` restores the checkout with `git` before a normal project-mode build.
@@ -628,6 +630,12 @@ Original ZigVS: LuckyStar Studio LLC
 ___
 # Version History
 ```
+    Version 0.17.1.1 (unreleased):
+        Improvements
+            ZigVS stays out of the way when no Zig is involved: its commands, toolbar dropdowns and Test Explorer integration are only active
+                in a solution with a `.zigproj`, or in a folder with a `build.zig` in its root or one level below it.
+                A `.zig` file opened anywhere else still gets syntax highlighting and ZLS.
+
     Version 0.17.1.0 (unreleased):
         First release of the fork by fschramka (https://github.com/fschramka/ZigVS). The versions below are releases of the original ZigVS by LuckyStar Studio LLC.
 
