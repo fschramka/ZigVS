@@ -154,7 +154,7 @@ namespace ZigVS.Test
                             if (!string.IsNullOrEmpty(l_fileNameString))
                             {
                                 var l_fileExtensionString = Path.GetExtension(l_fileNameString);
-                                if (l_fileExtensionString.ToLower() == Parameter.c_fileExtension.ToLower())
+                                if (l_fileExtensionString.ToLower() == Parameter.c_fileExtension.ToLower() && TestDiscoverer.HasTests(l_string))
                                 {
                                     if (m_projectModeTestContainersDictionary == null)
                                     {
@@ -237,6 +237,12 @@ namespace ZigVS.Test
                 var l_fileName = Path.GetFileName(i_sourcePathString);
                 if (l_fileName != "builtin.zig" && l_fileName != "dependencies.zig")
                 {
+                    if (!TestDiscoverer.HasTests(i_sourcePathString))
+                    {
+                        m_folderModeSourceFileDictionary?.TryRemove(i_sourcePathString, out _);
+                        return;
+                    }
+
                     if (m_folderModeSourceFileDictionary == null)
                     {
                         m_folderModeSourceFileDictionary = new ConcurrentDictionary<string, string>();

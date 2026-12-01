@@ -59,19 +59,26 @@ namespace ZigVS.Test
     [FileExtension(Parameter.c_fileExtension)]
     public class TestDiscoverer : ITestDiscoverer
     {
+        static readonly Regex s_TestDeclarationRegex = new Regex("(test)(\\s)(\")([\\w+-. ]+)(\")", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        internal static bool HasTests(string i_sourcePathString)
+        {
+            try
+            {
+                return s_TestDeclarationRegex.IsMatch(System.IO.File.ReadAllText(i_sourcePathString));
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         public void DiscoverTests(
             IEnumerable<string> i_sourceStringIEnumrable,
             IDiscoveryContext i_IDiscoveryContext,
             IMessageLogger i_IMessageLogger,
             ITestCaseDiscoverySink i_ITestCaseDiscoverySink)
         {
-            i_IMessageLogger.SendMessage(TestMessageLevel.Error, "DiscoverTests() is Running -----------    ");
-
-            if (i_IDiscoveryContext != null)
-            {
-                i_IMessageLogger.SendMessage(TestMessageLevel.Error, "Setting: " + i_IDiscoveryContext.RunSettings.SettingsXml);
-            }
-
             if (i_sourceStringIEnumrable == null || i_ITestCaseDiscoverySink == null)
             {
                 i_IMessageLogger.SendMessage(TestMessageLevel.Error,
@@ -81,13 +88,10 @@ namespace ZigVS.Test
             {
                 foreach (var i_sourceString in i_sourceStringIEnumrable)
                 {
-                    i_IMessageLogger.SendMessage(TestMessageLevel.Error, "Source: " + i_sourceString);
-
                     try
                     {
                         var l_sourceCodeString = System.IO.File.ReadAllText(i_sourceString);
-                        var l_patternString = "(test)(\\s)(\")([\\w+-. ]+)(\")";
-                        var l_groupCollection = Regex.Matches(l_sourceCodeString, l_patternString, RegexOptions.IgnoreCase);
+                        var l_groupCollection = s_TestDeclarationRegex.Matches(l_sourceCodeString);
                         foreach (Match l_Match in l_groupCollection)
                         {
                             TestCase l_TestCase = new TestCase();
@@ -106,7 +110,6 @@ namespace ZigVS.Test
                     }
                 }
             }
-            i_IMessageLogger.SendMessage(TestMessageLevel.Error, "DiscoverTests() is done -----------    ");
         }
     }
 }

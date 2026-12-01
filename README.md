@@ -58,6 +58,9 @@ Compared with the original ZigVS (0.16.0.x):
 
 * Zig version
     * Written for Zig 0.17.1 and ZLS 0.17.0. Zig is not stable yet, so the fork supports the current Zig release only.
+* Only active for Zig
+    * ZigVS is only active in a solution with a `.zigproj` or in a folder with a `build.zig` in its root or one level below it. In C#, C++ and other solutions and folders its drop-downs, context-menu and [Edit] commands and its Test Explorer integration stay hidden.
+    * The **[Extensions] → [ZigVS]** menu and **Create Zig Package** stay available everywhere, and a `.zig` file opened anywhere still gets syntax highlighting and ZLS.
 * Folder mode: Build, Rebuild and Clean
     * They run like a Visual Studio build: output in the *Build* pane with start and end lines, a progress bar in the status bar, and **Rebuild**.
     * Compiler errors appear in the *Error List*; a double-click jumps to the file and line, also for errors from a sub-build.
@@ -339,7 +342,7 @@ A console program writes to its own console window. To get its output in the *Ou
 
 ## Folder mode: Configurations and platforms
 
-Like C++ and C# projects, folder mode has two separate drop-downs on the Standard toolbar:
+Like C++ and C# projects, folder mode has two separate drop-downs on the Standard toolbar. They are only shown while a Zig folder is open:
 
 * **Zig Configuration**: the optimize mode passed as `-Doptimize` (`debug`, `safe`, `fast`, `small`).
 * **Zig Platform**: the target passed as `-Dtarget` (e.g. `x86_64-windows`, `aarch64-linux-musl`).
@@ -399,7 +402,9 @@ ___
 <br><br>
 ___
 # Testing
-To perform tests, select [Test] → [Test Explorer] to open the Test Explorer window. If .zig source code includes unit tests, their filenames will be listed.
+To perform tests, select [Test] → [Test Explorer] to open the Test Explorer window. If .zig source code includes unit tests, their filenames will be listed. Files without tests are not listed.
+
+Test Explorer runs each test with `zig test` on its source file alone. A test in a file that imports a module declared in `build.zig` (for example `@import("mylib")`) therefore fails there with `no module named ... available within module 'test'`; run such tests with `zig build test` on the command line. Zig 0.17.1 has no finished interface for running single tests through `build.zig`, so this stays as it is until Zig provides one.
 
 ![](ZigVS/Documents/Images/TestExplorer.png)
 
@@ -635,8 +640,15 @@ ___
             ZigVS stays out of the way when no Zig is involved: its commands, toolbar dropdowns and Test Explorer integration are only active
                 in a solution with a `.zigproj`, or in a folder with a `build.zig` in its root or one level below it.
                 A `.zig` file opened anywhere else still gets syntax highlighting and ZLS.
+            Folder mode: the Zig Configuration and Zig Platform drop-downs are hidden outside Zig folders.
+            Test Explorer: discovery no longer reports its progress as errors, and files without tests are no longer listed
+                (no more "No test is available" warnings).
 
-    Version 0.17.1.0 (unreleased):
+        Known limitation
+            Test Explorer runs `zig test` on single files, so tests in files that import a module from `build.zig` fail there.
+                Run them with `zig build test`.
+
+    Version 0.17.1.0 (2026/11/29):
         First release of the fork by fschramka (https://github.com/fschramka/ZigVS). The versions below are releases of the original ZigVS by LuckyStar Studio LLC.
 
         Improvements
