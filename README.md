@@ -1,4 +1,4 @@
-﻿# ZigVS (fschramka fork)
+# ZigVS (fschramka fork)
 
 > **This is a fork of [ZigVS by LuckyStar Studio LLC](https://github.com/luckystar-studio/ZigVS).**
 > It is maintained by fschramka and is not affiliated with, endorsed by or supported by LuckyStar Studio LLC.
@@ -635,7 +635,7 @@ Original ZigVS: LuckyStar Studio LLC
 ___
 # Version History
 ```
-    Version 0.17.1.1 (unreleased):
+    Version 0.17.1.1:
         Improvements
             ZigVS stays out of the way when no Zig is involved: its commands, toolbar dropdowns and Test Explorer integration are only active
                 in a solution with a `.zigproj`, or in a folder with a `build.zig` in its root or one level below it.
